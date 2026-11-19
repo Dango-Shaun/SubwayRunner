@@ -10,8 +10,719 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  /* 手机端：禁掉浏览器的下拉刷新/双击缩放/长按选择，滑动全部留给游戏手势 */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 页面底色与天空色一致，避免加载时出现白色闪烁 */
+body {
+  background-color: #87ceeb;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
 }
 
 canvas {
   display: block;
+}
+
+/* 结束界面容器需要定位参考 */
+#app {
+  position: relative;
+}
+
+/* ---------- 运行中的 HUD ---------- */
+.hud {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  display: flex;
+  gap: 10px;
+  pointer-events: none; /* 不挡住鼠标操作 */
+}
+
+.hud.is-hidden {
+  display: none;
+}
+
+.hud__item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #1f2a44;
+}
+
+.hud__label {
+  font-size: 12px;
+  color: #5f5e5a;
+  white-space: nowrap; /* 窄屏下不允许"距/离"被拆成两行 */
+}
+
+/* 金币小图标：纯 CSS 金色圆点，与 3D 金币同色 */
+.hud__coin-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffd24a;
+  border: 2px solid #d9a520;
+  align-self: center;
+}
+
+.hud__item--coins .hud__value {
+  color: #b8860b;
+}
+
+.hud__unit {
+  font-size: 12px;
+  color: #5f5e5a;
+}
+
+/* ---------- 道具状态条 ---------- */
+/* 脱离顶部 HUD 的 flex 流，固定在其下方 */
+.powerups {
+  position: absolute;
+  top: 64px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.powerup {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 148px;
+  padding: 5px 10px 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 2px 8px rgba(31, 42, 68, 0.12);
+}
+
+.powerup.is-active {
+  display: flex;
+  animation: powerup-in 0.22s ease both;
+}
+
+@keyframes powerup-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.powerup__icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+}
+
+.powerup--magnet .powerup__icon { background: #ff4d6d; }
+.powerup--shield .powerup__icon { background: #2f80ed; }
+.powerup--spring .powerup__icon { background: #38a877; }
+.powerup--jetpack .powerup__icon { background: #ff9f1c; }
+.powerup--skate .powerup__icon { background: #9a6ee0; }
+
+.powerup__info {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 1;
+}
+
+.powerup__name {
+  font-size: 12px;
+  color: #1f2a44;
+}
+
+.powerup__time {
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #6b7280;
+}
+
+.powerup__bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(31, 42, 68, 0.1);
+  overflow: hidden;
+}
+
+.powerup__bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: #ff4d6d;
+}
+
+.powerup--shield .powerup__bar i { background: #2f80ed; }
+.powerup--spring .powerup__bar i { background: #38a877; }
+.powerup--jetpack .powerup__bar i { background: #ff9f1c; }
+.powerup--skate .powerup__bar i { background: #9a6ee0; }
+
+/* tabular-nums + 固定最小宽度：数字变化时不会左右抖动 */
+.hud__value {
+  display: inline-block;
+  min-width: 2.6em;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 静音开关 ---------- */
+.hud__mute {
+  align-self: center;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #1f2a44;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto; /* 父级 .hud 关闭了指针事件，这里单独打开 */
+  transition: background-color 0.15s ease;
+}
+
+.hud__mute:hover {
+  background: #ffffff;
+}
+
+.hud__mute.is-muted {
+  color: #8a8a8a;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- 分数倍率 ---------- */
+.score-multiplier {
+  position: absolute;
+  top: 64px;
+  right: 108px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.86);
+  color: #8a8f98;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.score-multiplier.is-boosted {
+  background: #fff6dc;
+  color: #b8860b;
+  transform: scale(1.06);
+  box-shadow: 0 2px 10px rgba(255, 190, 60, 0.3);
+}
+
+.score-multiplier__value {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-multiplier__combo {
+  font-variant-numeric: tabular-nums;
+}
+
+.score-multiplier__bar {
+  display: none;
+  width: 42px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(184, 134, 11, 0.18);
+  overflow: hidden;
+}
+
+.score-multiplier.is-combo .score-multiplier__bar {
+  display: block;
+}
+
+.score-multiplier__bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: #f4a621;
+}
+
+.gameover__row--combo dd,
+.gameover__row--multiplier dd {
+  color: #b8860b;
+}
+
+/* ---------- 难度徽章与强度条 ---------- */
+.hud__difficulty {
+  position: absolute;
+  top: 64px;
+  right: 20px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  color: #1f2a44;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.hud__difficulty.is-hell {
+  background: #2b1a22;
+  color: #ff6b81;
+  box-shadow: 0 0 12px rgba(255, 77, 109, 0.4);
+}
+
+.intensity {
+  display: none;
+  position: absolute;
+  top: 98px;
+  right: 20px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(43, 26, 34, 0.85);
+  color: #ffd6de;
+  font-size: 11px;
+}
+
+.intensity.is-hell { display: flex; }
+
+.intensity__bar {
+  display: block;
+  width: 72px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.intensity__bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #ffb142, #ff4d6d);
+  transition: transform 0.15s linear;
+}
+
+.intensity__surge {
+  display: none;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 1px;
+  animation: surge-blink 0.5s ease-in-out infinite alternate;
+}
+
+.intensity.is-surging .intensity__surge { display: inline; }
+
+@keyframes surge-blink {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+/* ---------- 追逐者危险暗角 ---------- */
+/* 独立于 HUD：暂停/结束面板时也能保持，靠 JS 显式清零 */
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at 50% 52%,
+    rgba(10, 0, 8, 0) 34%,
+    rgba(24, 2, 12, 0.45) 72%,
+    rgba(40, 0, 10, 0.92) 100%
+  );
+  transition: opacity 0.25s linear;
+}
+
+/* ---------- 开局难度选择 ---------- */
+.start-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(18, 26, 44, 0.55);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+
+.start-screen.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.25s ease, visibility 0s;
+}
+
+.start-screen__panel {
+  width: min(620px, 92vw);
+  padding: 34px 38px 28px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 18px 48px rgba(10, 18, 36, 0.3);
+  text-align: center;
+}
+
+.start-screen__title {
+  font-size: 32px;
+  color: #1f2a44;
+  letter-spacing: 4px;
+}
+
+.start-screen__subtitle {
+  margin: 6px 0 22px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.difficulty-cards {
+  display: flex;
+  gap: 14px;
+}
+
+.difficulty-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 18px;
+  border: 2px solid #e3e8f0;
+  border-radius: 14px;
+  background: #f7f9fc;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.difficulty-card:hover {
+  transform: translateY(-3px);
+  border-color: #4d96ff;
+  box-shadow: 0 8px 20px rgba(77, 150, 255, 0.18);
+}
+
+.difficulty-card--hell {
+  background: #fff5f7;
+  border-color: #ffd6de;
+}
+
+.difficulty-card--hell:hover {
+  border-color: #ff4d6d;
+  box-shadow: 0 8px 20px rgba(255, 77, 109, 0.22);
+}
+
+.difficulty-card__name {
+  font-size: 23px;
+  font-weight: 700;
+  color: #1f2a44;
+}
+
+.difficulty-card--hell .difficulty-card__name { color: #d92f52; }
+
+.difficulty-card__tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4d96ff;
+}
+
+.difficulty-card--hell .difficulty-card__tag { color: #e04568; }
+
+.difficulty-card__desc {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #6b7280;
+  min-height: 3.2em;
+}
+
+.difficulty-card__best {
+  margin-top: 2px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(31, 42, 68, 0.1);
+  font-size: 12px;
+  color: #8a8f98;
+}
+
+.difficulty-card__best b {
+  color: #1f2a44;
+  font-variant-numeric: tabular-nums;
+}
+
+.start-screen__hint {
+  margin-top: 20px;
+  font-size: 12px;
+  color: #9aa0aa;
+}
+
+.gameover__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.gameover__btn--menu {
+  background: #e8edf5;
+  color: #1f2a44;
+}
+
+.gameover__btn--menu:hover { background: #d8e0ec; }
+
+/* ---------- 护盾破碎白闪 ---------- */
+/* 覆盖全屏但 pointer-events:none，不影响操作；动画播完回到透明 */
+.screen-flash {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.95), rgba(150, 220, 255, 0.7));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.screen-flash.is-flashing {
+  animation: shield-flash 0.42s ease-out both;
+}
+
+@keyframes shield-flash {
+  0% { opacity: 0.9; }
+  35% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+
+/* ---------- 游戏结束界面 ---------- */
+.gameover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 30, 50, 0.45);
+  /* 用 opacity + visibility 而非 display，才能做淡入过渡 */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+}
+
+.gameover.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.28s ease, visibility 0s;
+}
+
+.gameover__panel {
+  min-width: 260px;
+  padding: 32px 44px;
+  border-radius: 16px;
+  background: #ffffff;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  /* 面板轻微缩放进入 */
+  transform: scale(0.9);
+  opacity: 0;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+}
+
+.gameover.is-visible .gameover__panel {
+  transform: scale(1);
+  opacity: 1;
+}
+
+/* 成绩行依次淡入（只在显示时播放，隐藏状态下保持不可见） */
+.gameover.is-visible .gameover__row {
+  animation: row-in 0.3s ease both;
+}
+
+.gameover.is-visible .gameover__row:nth-child(1) {
+  animation-delay: 0.12s;
+}
+
+.gameover.is-visible .gameover__row:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.gameover.is-visible .gameover__row:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.gameover.is-visible .gameover__row:nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.gameover.is-visible .gameover__row:nth-child(5) {
+  animation-delay: 0.36s;
+}
+
+.gameover.is-visible .gameover__row:nth-child(6) {
+  animation-delay: 0.42s;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gameover,
+  .gameover__panel,
+  .gameover.is-visible .gameover__row {
+    transition: none;
+    animation: none;
+  }
+}
+
+.gameover__title {
+  margin-bottom: 18px;
+  font-size: 26px;
+  font-weight: 500;
+  color: #1f2a44;
+}
+
+/* 三行成绩：左标签右数值，行高固定，数字用等宽数字避免抖动 */
+.gameover__stats {
+  margin-bottom: 24px;
+}
+
+.gameover__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 5px 0;
+  font-size: 15px;
+  color: #5f5e5a;
+}
+
+.gameover__row dt {
+  font-size: 14px;
+}
+
+.gameover__row dd {
+  min-width: 4.5em;
+  text-align: right;
+  color: #1f2a44;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gameover__row--best dd {
+  color: #ff6b35;
+}
+
+.gameover__row--coins dd {
+  color: #b8860b;
+}
+
+.gameover__row strong {
+  font-weight: 500;
+}
+
+.gameover__btn {
+  padding: 12px 34px;
+  border: none;
+  border-radius: 999px;
+  background: #ff6b35;
+  color: #ffffff;
+  font-size: 16px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.gameover__btn:hover {
+  background: #e85a28;
+}
+
+.gameover__btn:active {
+  transform: translateY(1px);
+}
+
+/* ---------- 手机竖屏适配 ---------- */
+/* 竖屏窄宽度下 HUD 会被挤压：缩小字号、收紧内边距，并允许整体换行而不是把文字挤成竖排 */
+@media (max-width: 560px) {
+  .hud {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .hud__item {
+    padding: 4px 9px;
+    gap: 4px;
+  }
+
+  .hud__label,
+  .hud__unit {
+    font-size: 10px;
+  }
+
+  .hud__value {
+    min-width: 2em;
+    font-size: 15px;
+  }
+
+  .powerups {
+    top: 52px;
+    left: 8px;
+    gap: 4px;
+  }
+
+  .powerup {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .powerup__icon {
+    width: 16px;
+    height: 16px;
+    font-size: 10px;
+  }
+
+  .score-multiplier {
+    top: 52px;
+    right: 8px;
+  }
+
+  /* 窄屏堆不下三行右对齐元素：难度徽章移到倍率下方，音效按钮在手机上收起 */
+  .hud__difficulty {
+    top: 88px;
+    right: 8px;
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
+  .hud__mute {
+    display: none;
+  }
 }
