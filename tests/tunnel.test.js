@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { createGameState } from '../src/core/gameState.js';
 import { createObstacleManager } from '../src/scene/obstacleManager.js';
-import { wouldKeepPassable, lanePassabilityAt, analyzeTunnel } from '../src/core/passability.js';
+import { canAddTrains, wouldKeepPassable, lanePassabilityAt, analyzeTunnel } from '../src/core/passability.js';
 
 const walls = [0, 1].map(laneIndex => ({ type: 'tunnelWall', laneIndex, z: 40, halfDepth: 20 }));
 
@@ -12,6 +12,15 @@ test('T01 双封道仅允许有上车坡道的列车', () => {
   assert.equal(wouldKeepPassable(walls, [{ ...train, rampFront: false }]), false);
   assert.equal(wouldKeepPassable(walls, [{ ...train, rampFront: true }]), true);
   assert.deepEqual(lanePassabilityAt(walls, 61), [true, true, true]);
+  assert.equal(canAddTrains(walls, [{lane: 2, z: 40, front: false, rear: true}]), false);
+  assert.equal(canAddTrains(walls, [{lane: 2, z: 40, front: true, rear: false}]), true);
+});
+
+test('T04 扫描不越过右端点，无效步长被拒绝', () => {
+  const blocked = [...walls, {...walls[0], laneIndex: 2}];
+  assert.equal(analyzeTunnel(blocked, { front: 19, rear: 19.5 }).passable, true);
+  assert.equal(analyzeTunnel(blocked, { front: 20, rear: 20 }).samples, 1);
+  assert.throws(() => analyzeTunnel([], { front: 0, rear: 1 }, 0), RangeError);
 });
 
 test('T02 跨度不足半米的重叠也会封死通道', () => {

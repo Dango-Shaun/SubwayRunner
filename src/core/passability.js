@@ -76,6 +76,23 @@ export function lanePassabilityAt(obstacles, z) {
   return result;
 }
 
+// 生成器的 car.front/rear 是坡道开关，而 ranges.front/rear 是区间坐标。
+export function canAddTrains(obstacles, cars) {
+  return wouldKeepPassable(obstacles, cars.map(({ lane, z, front, rear }) => ({
+    type: 'train', laneIndex: lane, z, rampFront: front, rampRear: rear,
+  })));
+}
+
+// 阻断区间是闭区间。新增重叠的起点必然是某个障碍的前沿或检查范围左端。
+function criticalPoints(obstacles, range) {
+  const points = new Set([range.front, range.rear]);
+  for (const o of obstacles) {
+    const { front } = footprint(o);
+    if (front > range.front && front < range.rear) points.add(front);
+  }
+  return points;
+}
+
 /**
  * 生成守卫：把 candidates 放进 obstacles 后，隧道是否仍可通过。
  *
@@ -90,11 +107,8 @@ export function wouldKeepPassable(obstacles, candidates) {
   if (!candidates || candidates.length === 0) return true;
   const combined = obstacles.concat(candidates);
 
-  // 采样候选覆盖的所有 z 截面，步长取 0.5m（远小于最窄障碍深度 0.2m 的两倍，不会漏）
-  const STEP = 0.5;
   for (const c of candidates) {
-    const fp = footprint(c);
-    for (let z = fp.front; z <= fp.rear + STEP; z += STEP) {
+    for (const z of criticalPoints(combined, footprint(c))) {
       const lanes = lanePassabilityAt(combined, z);
       if (!lanes.some(Boolean)) return false; // 三条全阻断 => 死路
     }
@@ -116,11 +130,17 @@ export function wouldKeepPassable(obstacles, candidates) {
  *   contentCount   : 非墙障碍数量（衡量"隧道里有没有东西"）
  */
 export function analyzeTunnel(obstacles, range, step = 0.5) {
+  const span = range.rear - range.front;
+  if (!Number.isFinite(span) || span < 0 || !Number.isFinite(step) || step <= 0 || span / step > 1e6) {
+    throw new RangeError('隧道扫描需要有效范围、正步长，等距采样不能超过一百万步');
+  }
+  const points = criticalPoints(obstacles, range);
+  for (let i = 1; i < span / step; i++) points.add(range.front + i * step);
   let deadZ = null;
   let minOpenLanes = LANE_COUNT;
   const narrowest = [];
 
-  for (let z = range.front; z <= range.rear + step; z += step) {
+  for (const z of [...points].sort((a, b) => a - b)) {
     const lanes = lanePassabilityAt(obstacles, z);
     const open = lanes.filter(Boolean).length;
     if (open < minOpenLanes) {
@@ -138,6 +158,6 @@ export function analyzeTunnel(obstacles, range, step = 0.5) {
     minOpenLanes,
     narrowest,
     contentCount,
-    samples: Math.ceil((range.rear - range.front) / step) + 1,
+    samples: points.size,
   };
 }
