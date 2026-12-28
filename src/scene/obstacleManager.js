@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { laneX, LANE_COUNT, LANE_WIDTH, TRAIN, RAIL, SEGMENT_LENGTH, SEGMENT_COUNT, THEME_PLAN } from '../core/constants.js';
 import { gapDistanceAt, blockedLaneCountAt, phaseAt, getModeConfig } from '../core/difficulty.js';
-import { wouldKeepPassable, analyzeTunnel } from '../core/passability.js';
+import { canAddTrains, analyzeTunnel } from '../core/passability.js';
 import { tunnelPartitionMaterial, TUNNEL_WALL_STYLES } from './tunnelScenery.js';
 
 /**
@@ -1208,15 +1208,7 @@ export function createObstacleManager(scene, state, getThemeInfo, getThemeExitAt
     //    分析器按"玩家能否用现有动作通过"判定：带前坡道的车可爬车顶、路障可跳、
     //    横杆可滑，都算可通过；只有墙和无坡道正面车算阻断。这样既保住唯一通道
     //    里的内容，又严格保证任意截面至少一条车道可通行。
-    const candidates = ranges.map((r) => ({
-      type: 'train',
-      laneIndex: r.lane,
-      z: r.z,
-      rampFront: r.front,
-      rampRear: r.rear,
-      halfDepth: TRAIN.halfLength,
-    }));
-    return wouldKeepPassable(active, candidates);
+    return canAddTrains(active, cars);
   }
 
   /**
