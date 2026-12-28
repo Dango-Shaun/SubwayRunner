@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test && node scripts/check-snow.mjs",
+    "verify": "npm test && npm run build && npm run build:single && node scripts/check-release.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "build:single": "vite build --mode single"
