@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "test": "node --test && node scripts/check-snow.mjs",
+    "docs": "node scripts/build-handbook.mjs",
     "verify": "npm test && npm run build && npm run build:single && node scripts/check-release.mjs",
     "build": "vite build",
     "preview": "vite preview",
@@ -15,6 +16,7 @@
     "three": "^0.182.0"
   },
   "devDependencies": {
+    "marked": "16.4.2",
     "vite": "^7.3.0",
     "vite-plugin-singlefile": "^2.3.4"
   }

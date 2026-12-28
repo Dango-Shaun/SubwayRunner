@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地铁跑酷 · 工程验收手册</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:#edf1eb;color:#1b312d;font:16px/1.8 "Microsoft YaHei",sans-serif}
+main{max-width:1190px;margin:0 auto;padding:30px;display:grid;grid-template-columns:195px minmax(0,1fr);gap:28px}
+aside{position:sticky;top:30px;align-self:start}aside strong{font:800 17px/1.3 Arial;letter-spacing:1px}
+nav{margin:28px 0;border-left:2px solid #b8c7bf}nav a{display:block;padding:9px 14px;text-decoration:none}nav b{font:12px monospace;margin-right:13px}
+a{color:#17634f;text-underline-offset:4px}nav a:hover,nav a:focus{background:#d6e5d7}aside>a{display:block;padding:12px;text-align:center;background:#153c34;color:#e5fa76;text-decoration:none;border-radius:6px}
+header{padding:60px 36px 34px;background:linear-gradient(80deg,#0c2724f5,#12293635),url(src/assets/station-dusk.jpg) center 57%/cover;color:white;border-radius:12px}
+header small{color:#e3fb77;letter-spacing:3px;font-weight:bold}header div{font-size:clamp(27px,4vw,47px);font-weight:800;letter-spacing:2px}
+article{margin:18px 0 30px;background:white;border:1px solid #dae2dc;padding:clamp(18px,3vw,42px);border-radius:12px;overflow-wrap:anywhere}
+.stop{color:#28715b;letter-spacing:2px;font:bold 14px monospace}h1{font-size:27px;line-height:1.4;margin:14px 0 6px}h2{margin:30px 0 12px;font-size:21px}h3{font-size:17px}
+em{font-size:14px;color:#537068;font-style:normal}hr{border:none;border-top:1px solid #d9e3dc;margin:24px 0}
+table{width:100%;font-size:14px;line-height:1.6;border-collapse:collapse}th,td{text-align:left;padding:10px;vertical-align:top;border-bottom:1px solid #dae6de}th{background:#21453e;color:white}td:first-child{font-weight:600;min-width:75px}tr:nth-child(even){background:#f3f7f3}pre{padding:14px;background:#e9f1ed;white-space:pre-wrap;overflow-wrap:anywhere}code{font-size:14px}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center}.gallery img{display:block;width:100%;border-radius:5px}
+@media(max-width:800px){main{display:block;padding:12px}aside{position:static;margin-bottom:18px}nav{display:flex;flex-wrap:wrap;margin:8px 0}nav a{padding:6px 9px}nav b{display:none}td,th{padding:5px}table{font-size:12px}td:first-child{min-width:44px}}
+@page{size:A4;margin:16mm}
+@media print{body,table{background:white;color:black;font-size:10pt}aside,header{display:none}main{display:block;padding:0}article{border:0;margin:0;padding:0;break-before:page}article:first-of-type{break-before:auto}h1,h2,h3{break-after:avoid}tr,pre,.gallery a{break-inside:avoid}td,th{color:black;padding:5px}th{border:1px solid #aaa;background:#eee}}
+</style>
+<main><aside><strong>SUBWAY<br>RUNNER</strong><nav><a href="#guide"><b>01</b>运行指南</a><a href="#requirements"><b>02</b>需求规格</a><a href="#design"><b>03</b>软件设计</a><a href="#testing"><b>04</b>测试报告</a><a href="#dialogue"><b>05</b>协作记录</a><a href="#versions"><b>06</b>版本沿革</a></nav><a href="地铁跑酷.html">启动离线游戏 ↗</a></aside>
+<div><header><small>SUBWAY RUNNER &nbsp; / &nbsp; V1.1</small><div>地铁跑酷 · 验收手册</div>运行说明 · 设计决策 · 复测证据</header>
+<article id="guide"><div class="stop">01 &nbsp; / &nbsp; 运行指南</div><h1>地铁跑酷 · SubwayRunner</h1>
+<p><em>浏览器单人三车道跑酷游戏｜产品 0.0.1 · 验收文档 1.1</em></p>
+<hr>
+<h2>🚀 快速开始</h2>
+<p>解压完整目录，双击<a href="%E5%9C%B0%E9%93%81%E8%B7%91%E9%85%B7.html">地铁跑酷.html</a>，用支持 WebGL 2 的 Chrome 打开。首次完成或跳过引导，选普通或地狱，再点“开始奔跑”。普通模式可以先试着在中间车道直跑，观察金币、道具和隧道。无需登录或先装 Node.js。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>键盘</th>
+<th>触屏</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>换道</td>
+<td>A / D 或 ← / →</td>
+<td>左右滑</td>
+</tr>
+<tr>
+<td>跳跃</td>
+<td>W、↑ 或空格</td>
+<td>上滑或轻点</td>
+</tr>
+<tr>
+<td>滑铲、空中俯冲</td>
+<td>S 或 ↓</td>
+<td>下滑</td>
+</tr>
+<tr>
+<td>暂停、继续</td>
+<td>P 或 Esc</td>
+<td>右上角暂停、继续奔跑</td>
+</tr>
+</tbody></table>
+<h2>📚 验收导航</h2>
+<p>先看<a href="#guide">可打印验收手册</a>。以下源文档可在 Git 中分别查看修订记录。</p>
+<table>
+<thead>
+<tr>
+<th>验收重点</th>
+<th>材料</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>需求与操作边界</td>
+<td><a href="#requirements">软件需求规格说明书</a></td>
+</tr>
+<tr>
+<td>模块、接口与数据流</td>
+<td><a href="#design">软件设计说明书</a></td>
+</tr>
+<tr>
+<td>自动化、缺陷复测和桌面截图</td>
+<td><a href="#testing">测试计划与结果</a></td>
+</tr>
+<tr>
+<td>与 Agent 的多轮沟通</td>
+<td><a href="#dialogue">协作记录与设计迭代</a></td>
+</tr>
+<tr>
+<td>分支、提交及文档修订</td>
+<td><a href="#versions">版本记录</a></td>
+</tr>
+</tbody></table>
+<h2>⚙️ 源码运行</h2>
+<p>建议 Node.js 22.12+，实测 26.13.1。第一次安装需要能访问锁文件所列的 npm 源。Windows 若限制 PowerShell 脚本，可用 npm.cmd 替代 npm。</p>
+<pre><code class="language-sh">npm ci
+npm run dev
+</code></pre>
+<p>浏览器访问终端显示的本机地址。开发入口 index.html 不能代替离线版双击打开。</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>npm test</td>
+<td>规则、生成器与雪景几何测试</td>
+</tr>
+<tr>
+<td>npm run build</td>
+<td>网站部署目录 dist，需通过 HTTP 访问</td>
+</tr>
+<tr>
+<td>npm run build:single</td>
+<td>输出 dist-single/index.html</td>
+</tr>
+<tr>
+<td>npm run docs</td>
+<td>从 Markdown 重建根目录验收手册并检查相对链接</td>
+</tr>
+<tr>
+<td>npm run verify</td>
+<td>执行测试、两种构建和离线资源校验</td>
+</tr>
+</tbody></table>
+<p>修改游戏后，先执行 verify，通过后在 PowerShell 中用 <code>Copy-Item -LiteralPath dist-single/index.html -Destination 地铁跑酷.html -Force</code> 更新交付副本。文档修订后另执行 docs。</p>
+<h2>📦 工程结构与排查</h2>
+<ul>
+<li>src/main.js：入口、生命周期与事件协调</li>
+<li>src/core：规则、存档、难度与配置，参数见 <a href="src/core/constants.js">constants.js</a></li>
+<li>src/input、src/ui：设备输入、菜单、引导和 HUD</li>
+<li>src/scene、src/assets：三维场景、模型、立绘和背景</li>
+<li>public/audio：可选音频说明；tests、scripts：测试与构建辅助</li>
+<li>docs：规格、设计、测试、协作和实测截图</li>
+</ul>
+<p>启动白屏时，先核对打开的是根目录中文文件而非开发入口，再检查浏览器 WebGL 2 支持。存档按浏览器环境隔离；换浏览器、移动离线文件或禁用本地存储可能看不到旧进度。暂停菜单的无敌开关只用于检查场景，成绩演示请保持关闭。</p>
+<h2>🔄 查看 Git 历史</h2>
+<p>普通 ZIP 没有 .git。若使用交付包，在解压后的项目根目录执行下面命令。它从随包的 bundle 恢复到新的 history-copy 目录，不会覆盖原目录。</p>
+<pre><code class="language-sh">git clone -b codex/acceptance SubwayRunner.bundle history-copy
+git -C history-copy branch -a
+git -C history-copy log --graph --decorate --oneline --all
+git -C history-copy diff 6dbd9af 947cd49 -- docs/requirements docs/design docs/testing/report.md
+</code></pre>
+<p>若已在原仓库，请直接使用 <code>git log --graph --decorate --oneline --all</code>。验收分支是 codex/acceptance，master 保留早期原型。</p>
+</article>
+<article id="requirements"><div class="stop">02 &nbsp; / &nbsp; 需求规格</div><h1>地铁跑酷软件需求规格说明书</h1>
+<p><em>文档 SR-REQ · 1.1 · 适用产品 SubwayRunner 0.0.1 · 游戏构建 8fec722</em></p>
+<hr>
+<h2>🎯 产品边界</h2>
+<p>玩家在浏览器内控制一名自动前进的角色，通过三条车道、可登顶的列车和临时道具延长生存时间。单局目标是得分，跨局目标是解锁角色。验收对象是本地单人游戏，不要求账号、服务器、云存档或实时排行榜。普通玩家从引导进入，验收人员还可以通过暂停菜单观察长路线。</p>
+<h2>📋 功能与验收条件</h2>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>场景</th>
+<th>可观察结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>R01</td>
+<td>首次进入</td>
+<td>本地存储可用时首次显示三步引导；完成或跳过回菜单，可再次查看。选难度本身不会开局</td>
+</tr>
+<tr>
+<td>R02</td>
+<td>开局与操作</td>
+<td>中道起跑。左右换道不越界，跳跃不叠加，空中下滑俯冲，地面滑铲可接跳，飞行时拒绝跳滑</td>
+</tr>
+<tr>
+<td>R03</td>
+<td>暂停</td>
+<td>P、Esc 或暂停按钮冻结游戏；切后台自动暂停。暂停中看规则再关闭，仍保持暂停</td>
+</tr>
+<tr>
+<td>R04</td>
+<td>避障</td>
+<td>跳过低路障、滑过高横杆，前坡可上车顶。封道墙与无前坡列车属于硬阻挡，生成列车不得封死最后通道</td>
+</tr>
+<tr>
+<td>R05</td>
+<td>道具</td>
+<td>磁铁 8 秒，护盾 12 秒，弹簧鞋 10 秒，喷气背包 6 秒，滑板 12 秒。同类刷新；碰撞优先扣护盾，再扣滑板，每次消耗后保护 1.2 秒</td>
+</tr>
+<tr>
+<td>R06</td>
+<td>得分</td>
+<td>每枚金币基础 10 分。每 10 连击加 0.5 倍，连击倍率最多 3；2.5 秒未续则断连。每 500 米加 0.5 倍里程倍率，两倍率相乘最多 5 倍，断连不扣旧分</td>
+</tr>
+<tr>
+<td>R07</td>
+<td>难度</td>
+<td>普通起速 14，地狱起速 20。地狱在 300 米后周期性施压，连续无失误另加压力；两种最高分分开保存</td>
+</tr>
+<tr>
+<td>R08</td>
+<td>结算与重开</td>
+<td>无保护撞击触发抓捕，约 1.25 秒后显示结算。只记一次里程；重开清空本局数据并保留所选难度</td>
+</tr>
+<tr>
+<td>R09</td>
+<td>角色</td>
+<td>两名默认可用，五名按里程解锁。未解锁不可用；更换外观不改变基础速度、碰撞盒和得分</td>
+</tr>
+<tr>
+<td>R10</td>
+<td>地图</td>
+<td>晨光校园、雨林旧线、黄昏山道、雪夜神社循环，分别有花瓣、雨、落叶、雪。雪夜含 24 种路段，装饰不侵入跑道</td>
+</tr>
+<tr>
+<td>R11</td>
+<td>持久化</td>
+<td>成绩、引导标记、角色进度在本浏览器存储；损坏或禁用存储时仍允许开局</td>
+</tr>
+<tr>
+<td>R12</td>
+<td>交付</td>
+<td>支持开发启动、网站构建和离线 HTML。无需安装后端即可从菜单开始、结束、重玩</td>
+</tr>
+</tbody></table>
+<h2>👤 角色与操作约束</h2>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>自然结算时判定的门槛</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>学园新生、蓝帽衫少年</td>
+<td>默认</td>
+</tr>
+<tr>
+<td>樱风学生、林间探险者</td>
+<td>全部难度累计分别达 10,000、50,000 米</td>
+</tr>
+<tr>
+<td>黄昏旅人、雪夜巫女</td>
+<td>单局分别达 10,000、20,000 米</td>
+</tr>
+<tr>
+<td>地狱巡礼者</td>
+<td>地狱累计达 100,000 米</td>
+</tr>
+</tbody></table>
+<p>键盘用 A/D 或左右方向键换道，W、上方向键或空格跳跃，S 或下方向键滑铲。触屏用四向滑动，短点跳跃；菜单滚动、按钮点击不得触发角色动作。测试无敌为观察辅助，正式验收成绩时应关闭。</p>
+<h2>🔍 非功能约束</h2>
+<p>1.1 增补 R04 的边界：以闭区间判断三条车道同时被硬阻挡的情况，即使共同覆盖区间短于 0.5 米、或只在检查区间端点相交，也应拒绝新列车。检查不能把区间外的阻挡算进来。这是对关卡生成的几何约束，并不保证任意操作路径都能通关。</p>
+<p>R12 的复核方式：单文件不应依赖外部脚本或样式表，全部七份 GLB 须与源文件内容一致；站点版入口引用的每个 JS、CSS 文件均须存在。验证命令为 <code>npm run verify</code>。</p>
+<p>目标环境为支持 WebGL 2 的桌面浏览器。单帧模拟时间上限 0.05 秒；轨道和远景分段复用。不同浏览器、路径或隐私环境可能不共享记录。可选外部音频缺失应回退到合成音，不能阻止开局。不以构建通过推定特定设备帧率。</p>
+<p>依据：<a href="src/core/constants.js">规则参数</a>、<a href="src/core/skins.js">角色规则</a>、<a href="src/main.js">单局流程</a>。对应<a href="#design">设计</a>与<a href="#testing">测试</a>。</p>
+</article>
+<article id="design"><div class="stop">03 &nbsp; / &nbsp; 软件设计</div><h1>地铁跑酷软件设计说明书</h1>
+<p><em>文档 SR-DES · 1.1 · 游戏构建 8fec722 · 配套 <a href="#requirements">需求规格</a></em></p>
+<hr>
+<h2>📋 系统组成</h2>
+<p>浏览器单进程运行。页面入口只提供挂载点，<a href="src/main.js">主程序</a>创建状态和各管理器并连接回调。规则以数值计算为主，场景层负责模型、位置和对象池。UI 通过回调发出请求，不自行计算分数或碰撞。</p>
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>输入与输出</th>
+<th>实现入口</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>输入与控制 R02–03</td>
+<td>键盘、触摸 → 动作请求 → 目标车道和姿态</td>
+<td><a href="src/input/inputManager.js">inputManager</a>、<a href="src/core/playerControl.js">playerControl</a></td>
+</tr>
+<tr>
+<td>赛道与障碍 R04</td>
+<td>世界里程 → 区间计划、封道和活动障碍</td>
+<td><a href="src/scene/trackManager.js">trackManager</a>、<a href="src/scene/obstacleManager.js">obstacleManager</a></td>
+</tr>
+<tr>
+<td>地表与碰撞 R04</td>
+<td>模型实际位置、碰撞尺寸 → 支撑高度和首个命中</td>
+<td><a href="src/core/surfaceSystem.js">surfaceSystem</a>、<a href="src/core/collisionSystem.js">collisionSystem</a></td>
+</tr>
+<tr>
+<td>单局规则 R05–07</td>
+<td>时间、距离、拾取 → 道具、分数与难度</td>
+<td><a href="src/core/powerupSystem.js">powerupSystem</a>、<a href="src/core/scoreSystem.js">scoreSystem</a>、<a href="src/core/difficulty.js">difficulty</a></td>
+</tr>
+<tr>
+<td>外观与世界 R09–10</td>
+<td>角色编号、经过时间、位置 → 骨架、天气与场景</td>
+<td><a href="src/scene/player.js">player</a>、<a href="src/scene/environmentManager.js">environmentManager</a></td>
+</tr>
+<tr>
+<td>交互与存储 R01、R08、R11</td>
+<td>页面事件与结算结果 → 菜单、HUD、本地记录</td>
+<td><a href="src/ui/index.js">UI</a>、<a href="src/core/bestScore.js">bestScore</a>、<a href="src/core/skins.js">skins</a></td>
+</tr>
+</tbody></table>
+<h2>🔄 单局状态与时序</h2>
+<table>
+<thead>
+<tr>
+<th>当前状态</th>
+<th>事件</th>
+<th>转移及副作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ready</td>
+<td>开始奔跑</td>
+<td>startGame 载入对应最高分，重置管理器，进入 running</td>
+</tr>
+<tr>
+<td>running</td>
+<td>暂停或页面隐藏</td>
+<td>paused，停止世界和镜头推进</td>
+</tr>
+<tr>
+<td>paused</td>
+<td>继续、重开或返回</td>
+<td>恢复 running、初始化新局或返回 ready，不将放弃当作死亡</td>
+</tr>
+<tr>
+<td>running</td>
+<td>撞击</td>
+<td>短保护时跳过；否则消耗护盾或滑板并清场；无保护转 gameover</td>
+</tr>
+<tr>
+<td>gameover</td>
+<td>重开或换难度</td>
+<td>同模式重新运行或返回 ready</td>
+</tr>
+</tbody></table>
+<p>一帧先算速度和距离增量，再刷新计分倍率、赛道与道具计时。场景更新障碍和角色实际位置，随后拾取道具、金币并刷新 HUD，最后处理碰撞。这样同帧捡到的护盾可以挡下当帧撞击。结束时先设状态再持久化；延迟显示结算前复查状态。追逐者参与演出，不是额外死亡判据。</p>
+<h2>⚙️ 空间、规则与取舍</h2>
+<p>玩家位于 z=0，前方为正 z。屏幕左、中、右车道 x 分别为 3、0、−3。换道目标不代替实际碰撞位置。普通障碍用三轴区间重叠，纵向合并上一帧和当前帧位置以免高速穿透；列车共用地表函数，车顶高 2.2，半长 6.5，坡长 8。车头能否进入取决于前坡开关。</p>
+<p><a href="src/core/passability.js">通行分析</a>将封墙和无前坡列车视为阻断，其他障碍允许通过动作解决。截面有路不等于不同玩家都有足够的换道反应时间。轨道按里程、环境按时间独立推进：12 段各 24 米的轨道与 10 段各 32 米的景观分别循环，主题计划让隧道与路旁景物协调。</p>
+<p>四区域时长依次为 55、65、55、70 秒，每区最后 9 秒混合，权重过半时切主区域。<a href="src/scene/snowSequence.js">雪夜编排</a>在 24 个模板之间改变次序，地标和自然留白交替，模板缓存后克隆。场景用固定数量的分块换取可控的几何开销。</p>
+<h2>🔍 隧道判定修订</h2>
+<p>1.0 版同时存在两类 front/rear：列车布局中的布尔开关和足迹中的数值坐标。1.1 版由 canAddTrains 直接将原始开关转换为 rampFront、rampRear；足迹仅用于空间重叠。通过把转换放进规则模块，可以不启动渲染器就复测。</p>
+<p>若三道阻断区间交集非空，其左端必为某段的起点或检查范围的左端。生成守卫只看候选范围端点和范围内所有障碍起点。诊断接口 analyzeTunnel 在此基础上保留等距采样用于展示，按坐标排序去重并拒绝非正步长。设活动障碍数 n，单个候选最坏要查 O(n) 个点，每点扫描三道，最坏耗时 O(n²)，临时空间 O(n)。该判断发生在生成时，不逐帧扫描整条隧道。</p>
+<h2>💾 数据与接口</h2>
+<p><a href="src/core/gameState.js">共享状态</a>记录本局距离、速度、动作、目标和实际车道、道具秒数、连击与分数。重开时还需调用计分器 reset 清掉上次累计距离游标。金币分和距离分按产生时的倍率累加，分别向下取整后相加。例如无里程加成时连续十枚为 9×10 + 15 = 105 分。</p>
+<table>
+<thead>
+<tr>
+<th>存储键</th>
+<th>结构与容错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>subwayRunnerBestScore_normal / _hell</td>
+<td>非负整数文本；普通兼容旧无后缀键，非法值回退 0</td>
+</tr>
+<tr>
+<td>subwayRunnerSkinProgressV1</td>
+<td>JSON：totalDistance、bestDistance、hellDistance、selectedSkinId。读入校验里程及角色权限</td>
+</tr>
+<tr>
+<td>subwayRunnerOnboarded</td>
+<td>字符串 1 表示已看过；无法读取时跳过强制引导</td>
+</tr>
+</tbody></table>
+<p><a href="vite.config.js">构建配置</a>使用 Vite。网站版按 URL 加载模型；单文件模式内联模型及脚本样式。运行时资源见 <a href="src/assets/real">real</a> 和 <a href="src/assets/portraits">portraits</a>。没有远端数据库，客户端数据只能作为本机娱乐记录。</p>
+</article>
+<article id="testing"><div class="stop">04 &nbsp; / &nbsp; 测试报告</div><h1>地铁跑酷测试计划与结果</h1>
+<p><em>文档 SR-TST · 1.1 · 离线游戏构建 8fec722 · 修复前后对照</em></p>
+<hr>
+<h2>🎯 测试范围</h2>
+<p>按<a href="#requirements">需求编号</a>区分纯规则、三维场景构造、离线构建和浏览器交互。固定输入重复执行；测试中的合成数据不是玩家存档。</p>
+<h2>🔍 基线检查</h2>
+<p>Node.js 26.13.1，Windows。运行 <code>node --test tests/tunnel.test.js</code>，3 项中 2 项通过、1 项失败。Chrome 打开单文件副本后显示第 1/3 步新手引导，完整操作链待复测。</p>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>条件与预期</th>
+<th>基线结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>T01 / R04</td>
+<td>两车道封闭，末道无前坡拒绝、有前坡允许</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>T02 / R04</td>
+<td>构造两墙共享 20.10–20.18 米区间，第三道无前坡列车重叠，应拒绝</td>
+<td>失败，固定步长跳过短区间</td>
+</tr>
+<tr>
+<td>T03 / R04</td>
+<td>5,000 米合成封道，推进 3,800 帧，检查车心截面及清场回收</td>
+<td>通过</td>
+</tr>
+</tbody></table>
+<h2>⚠️ 风险与复测</h2>
+<p>基线代码还将候选列车的区间端点传作坡道开关。独立列车始终有前坡，T03 未出现玩家实际被堵死的证据。修复后通过 T01–T04 检查无前坡组合、生成器接口、范围越界与短区间。</p>
+<h2>✅ 自动化复测</h2>
+<p>Windows，Node.js 26.13.1，npm 11.20.0，Vite 7.3.8，Three.js 0.182.0。项目根目录运行 <code>npm ci</code> 后执行 <code>npm run verify</code>。Node 测试 14 项全通过，另有场景检查、两种构建和资源检查。复测不读取真实玩家存档。</p>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>需求</th>
+<th>输入与通过判据</th>
+<th>实测</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>G01</td>
+<td>R02</td>
+<td>左移两次、蓄力、空中滑铲、接跳、飞行</td>
+<td>目标未越界；禁用动作返回 false</td>
+</tr>
+<tr>
+<td>G02</td>
+<td>R06、R08</td>
+<td>连吃 10 枚、断连、跨 500 米、重开</td>
+<td>金币 105 分，合计 853 → 855；封顶 5 倍，重开游标归零</td>
+</tr>
+<tr>
+<td>G03</td>
+<td>R04</td>
+<td>横杆单帧跨过角色、半坡、车顶</td>
+<td>站立命中，滑铲通过；半坡 1.1，车顶不误撞</td>
+</tr>
+<tr>
+<td>G04–05</td>
+<td>R05</td>
+<td>重复拾取、消耗保护、跨道吸附和暂停</td>
+<td>刷新不累加；护盾只消耗一次；金币只计一次</td>
+</tr>
+<tr>
+<td>G06</td>
+<td>R07</td>
+<td>0、380、1,200、10,000 米</td>
+<td>初速 14 / 20，地狱波峰 1，压力 1，普通后期仍加速</td>
+</tr>
+<tr>
+<td>G07</td>
+<td>R10</td>
+<td>50.5、115.5、170.5、240.5、245 秒</td>
+<td>主区域依次为雨林、山道、神社、校园、校园</td>
+</tr>
+<tr>
+<td>P01–03</td>
+<td>R01、R07、R09、R11</td>
+<td>新手标记、旧纪录、解锁阈值、损坏 JSON、禁用存储</td>
+<td>角色按门槛解锁；难度独立，异常回退默认值</td>
+</tr>
+<tr>
+<td>T01–04</td>
+<td>R04</td>
+<td>原三项、开关映射、区间外阻挡与非法步长</td>
+<td>4 项通过，T02 由误放行变为拒绝，T04 拒绝零步长</td>
+</tr>
+<tr>
+<td>S01</td>
+<td>R10</td>
+<td>遍历 576 段并构造 24 个实际场景</td>
+<td>重现序号最小差 17，中间隔 16 段；最近顶点距中线约 6.35，要求至少 6.32</td>
+</tr>
+<tr>
+<td>B01</td>
+<td>R12</td>
+<td>检查产物依赖与模型二进制</td>
+<td>站点入口资源存在，单文件包含七个原始 GLB</td>
+</tr>
+</tbody></table>
+<p>对应 <a href="tests/gameplay.test.js">玩法</a>、<a href="tests/progress.test.js">存档</a>、<a href="tests/tunnel.test.js">隧道</a>、<a href="scripts/check-snow.mjs">雪景</a> 与 <a href="scripts/check-release.mjs">产物检查</a>。T03 和 S01 用空画布上下文代替纹理绘制，不测显卡性能。</p>
+<h2>📋 浏览器实测</h2>
+<p>桌面 Chrome 打开 dist-single/index.html，重新加载集成版本。实测文件使用 Windows 换行，最终交付统一为 LF。核对换行后内容一致。交付包中的 dist-single/index.html 与地铁跑酷.html 的 SHA-256 均为 <code>9FEAAAEB9DAB4F83B84DB6F2C472BD52F600ED93FABDA8D58A2730954747B4D9</code>。以下为本次实测样本，复跑无需得到相同数字。</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>预期</th>
+<th>实测与证据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M01 / R01</td>
+<td>走完三步引导，刷新后显示菜单</td>
+<td>基线完成引导，修复版重载后显示<a href="docs/testing/evidence/menu.jpg">难度菜单</a></td>
+</tr>
+<tr>
+<td>M02 / R02、R12</td>
+<td>普通开始，模型与 HUD 可见</td>
+<td><a href="docs/testing/evidence/running.jpg">跑动时</a> 81 米、81 分，校园和角色均显示</td>
+</tr>
+<tr>
+<td>M03 / R03</td>
+<td>点暂停，开规则再关闭，仍冻结</td>
+<td><a href="docs/testing/evidence/pause.jpg">暂停</a>前后读数一致，175 米、235 分，无敌关</td>
+</tr>
+<tr>
+<td>M04 / R06、R08</td>
+<td>继续直至自然结束，只出现一次结算</td>
+<td><a href="docs/testing/evidence/result.jpg">结果</a> 441 米、19 金币、最高连击 8，441 + 19 × 10 = 631</td>
+</tr>
+<tr>
+<td>M05 / R07、R08</td>
+<td>再跑一次，本局重算，最高保留</td>
+<td><a href="docs/testing/evidence/restart.jpg">重开</a>后 105 米、105 分、0 金币，最高 631</td>
+</tr>
+<tr>
+<td>M06 / R07</td>
+<td>回菜单，两个难度的纪录独立</td>
+<td>普通最高 631 分，地狱最高 0 分</td>
+</tr>
+</tbody></table>
+<h2>⚠️ 覆盖边界</h2>
+<p>未做手机真机手势、其他浏览器、持续帧率和完整四区人工跑测。建议在触屏手机分别验证四向滑动与轻点；桌面选择地狱，切后台后返回确认暂停，再观察压力波。几何检查不能证明人在所有高速组合下都能及时反应。</p>
+<div class="gallery"><a href="docs/testing/evidence/menu.jpg"><img loading="lazy" alt="主菜单实测截图" src="docs/testing/evidence/menu.jpg">主菜单</a><a href="docs/testing/evidence/running.jpg"><img loading="lazy" alt="普通模式实测截图" src="docs/testing/evidence/running.jpg">普通模式</a><a href="docs/testing/evidence/pause.jpg"><img loading="lazy" alt="暂停实测截图" src="docs/testing/evidence/pause.jpg">暂停</a><a href="docs/testing/evidence/result.jpg"><img loading="lazy" alt="结算实测截图" src="docs/testing/evidence/result.jpg">结算</a><a href="docs/testing/evidence/restart.jpg"><img loading="lazy" alt="重开实测截图" src="docs/testing/evidence/restart.jpg">重开</a></div></article>
+<article id="dialogue"><div class="stop">05 &nbsp; / &nbsp; 协作记录</div><h1>多轮协作与设计迭代</h1>
+<p><em>过程记录 SR-LOG · 选取产品决策和验证证据，不是完整聊天导出</em></p>
+<hr>
+<h2>💬 早期对话摘录</h2>
+<p>前三组来源为本机历史会话「评估实时排行榜实现可行性」。引号内摘自原消息，省略了与设计无关的上下文。历史数值仅反映当轮版本，不替代当前需求。</p>
+<h3>第一轮：用里程解锁外观</h3>
+<ul>
+<li>用户：“设置累计跑了多少可以拿到皮肤或者 最大跑了多少可以拿到”</li>
+<li>Agent：“已经加入 <strong>5 套角色皮肤</strong>，全部基于现有角色改进服装、发饰、帽子和背包，不改变碰撞尺寸、跑速和得分。”</li>
+<li>当轮结果：樱风学生以累计 3,000 米解锁，黄昏旅人以最佳单局 1,200 米解锁。后续反馈改变了门槛。</li>
+</ul>
+<h3>第二轮：区分普通累计和地狱挑战</h3>
+<ul>
+<li>用户：“最高难度的累计100000里程吧”及“能不能是布满全屏的选项大一些顺便也做一下手机适配的ui”</li>
+<li>Agent：“解锁条件会改成明确的长期目标：樱风学生累计 10,000 m，林间探险者累计 50,000 m，黄昏旅人最佳单局 10,000 m，雪夜巫女最佳单局 20,000 m，新增最高难度累计 100,000 m 才能获得‘地狱巡礼者’。”（内层引号统一排版）</li>
+<li>验证入口：<a href="src/core/skins.js">解锁规则</a>与 <a href="tests/progress.test.js">P02</a>。计分倍率不影响里程，单局和累计是不同字段。</li>
+</ul>
+<h3>第三轮：从重复布景到区域差异</h3>
+<ul>
+<li>用户：“在这四个背景的基础上进一步优化加一些细节 不要显得太过重复”</li>
+<li>Agent：“每个主题现在有四种布局变体，位置、朝向、大小和组合也会随机化，不再是简单复制同一组模型。”</li>
+<li>后续变化：早期四变体不是当前模板数。场景逐步分离成校园、自然景观和神社等不同模块。</li>
+</ul>
+<h2>📍 本会话：雪夜路线</h2>
+<ul>
+<li>用户：“让他看着不满 但是也不重复 不断地给我新奇感”</li>
+<li>Agent：“我把‘看着不满’理解为保留雪地、山景和夜空，让地标之间有空隙，跑起来能不断看到新景。”</li>
+<li>设计落点：<a href="src/scene/snowArchitecture.js">雪夜建筑</a>与<a href="src/scene/snowSequence.js">路段顺序</a>分离。舟屋、鼓门等地标与竹林、梅林、雪灯等景观交替，顺序有周期，并非无限生成。</li>
+<li>造型参考：<a href="https://www.ine-kankou.jp/funaya">伊根町观光协会</a>、<a href="https://otaru.gr.jp/shop/otarucanal">小樽观光协会</a>、<a href="https://kkaa.co.jp/project/asakusa-culture-tourist-information-center/">浅草文化观光中心</a>、<a href="https://kkaa.co.jp/project/yusuhara-wooden-bridge-museum/">梼原木桥美术馆</a>。建筑为程序化几何表达。</li>
+</ul>
+<h2>🔍 本会话：验收与修复</h2>
+<ul>
+<li>用户：“这个是要求你先看看”，随后“开始搞吧”。</li>
+<li>Agent：“Git 只记录这次实际完成的工作，不改写过去的提交。”</li>
+<li>执行：在现有两次提交后归档工作区，补齐规格与设计，建立可复现的失败用例，单独分支修复后合并。初测失败与修复结果见<a href="#testing">测试报告</a>。</li>
+</ul>
+<h2>📌 证据边界</h2>
+<p>聊天摘录用于说明设计为何变化，提交历史用于证明文件何时纳入版本控制，截图用于证明某次实际运行。三者不能互相替代。需要核对原文时请在原始会话内查看，随包不包含账户资料或私人聊天数据库。</p>
+</article>
+<article id="versions"><div class="stop">06 &nbsp; / &nbsp; 版本沿革</div><h1>验收版本记录</h1>
+<p><em>产品包版本 0.0.1；下列 1.0、1.1 是三份工程文档的修订号。</em></p>
+<hr>
+<h2>📚 文档 1.1</h2>
+<p>提交 947cd49。需求明确闭区间与离线资源判据；设计补充布尔坡道映射及关键截面算法；测试补齐回归矩阵、未测范围与五张 Chrome 截图。</p>
+<h2>🔧 游戏修复与回归</h2>
+<p>codex/tunnel-qa 从 6dbd9af 分出。aa8ee3c 修正坡道标志传递及半米采样漏判；8fec722 增加测试和产物校验并更新离线版。d9e835c 将其以合并提交接入 codex/acceptance。</p>
+<h2>📋 文档 1.0</h2>
+<p>提交 6dbd9af。冻结 R01–R12、模块责任和首轮测试结果。T02 原本失败，故该提交只作为分析基线，不作为最终发布版。</p>
+<h2>🔄 游戏基线与分支</h2>
+<p>master 保留 49a44fa、c3d81de 两次原始提交。ee63506 将此前未统一提交的游戏资源、代码和产物归档到验收分支。没有将历史对话伪造为早期提交。当前交付入口见 <a href="#guide">README</a>。</p>
+</article></div></main></html>
