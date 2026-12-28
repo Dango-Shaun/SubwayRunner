@@ -2,8 +2,9 @@
  * 界面层：运行中的 HUD 与游戏结束面板。
  *
  * 只负责 DOM 操作，不读也不写游戏状态——数值全部由 main.js 传入，
- * 这样界面改动不会牵连游戏逻辑。
+ * 这样界面改动不会牵连游戏逻辑。开始界面/规则页/暂停面板在各自模块里。
  */
+import { POWERUP_GLYPH, POWERUP_ORDER } from './uiContent.js';
 
 /** 创建 HUD 与结束面板，并把它们挂到传入的容器上 */
 export function createHud(container) {
@@ -11,36 +12,42 @@ export function createHud(container) {
   const root = document.createElement('div');
   root.className = 'hud';
   root.innerHTML = [
-    '<div class="hud__item">',
-    '  <span class="hud__label">距离</span>',
-    '  <span class="hud__value" data-field="distance">0</span>',
-    '  <span class="hud__unit">m</span>',
-    '</div>',
-    '<div class="hud__item hud__item--coins">',
-    '  <span class="hud__coin-dot" aria-hidden="true"></span>',
-    '  <span class="hud__label">金币</span>',
-    '  <span class="hud__value" data-field="coins">0</span>',
-    '</div>',
-    '<div class="hud__item">',
+    '<div class="hud__readout">',
+    '<div class="hud__item hud__item--score">',
     '  <span class="hud__label">得分</span>',
     '  <span class="hud__value" data-field="score">0</span>',
+    '</div>',
+    '<div class="hud__item">',
+    '  <span class="hud__label">距离</span>',
+    '  <span><span class="hud__value" data-field="distance">0</span> <span class="hud__unit">m</span></span>',
+    '</div>',
+    '<div class="hud__item hud__item--coins">',
+    '  <span class="hud__label">金币</span>',
+    '  <span class="hud__coin-readout"><span class="hud__coin-dot" aria-hidden="true"></span><span class="hud__value" data-field="coins">0</span></span>',
     '</div>',
     '<div class="hud__item">',
     '  <span class="hud__label">最高</span>',
     '  <span class="hud__value" data-field="best">0</span>',
     '</div>',
-    '<button type="button" class="hud__mute" aria-label="切换音效">音效 开</button>',
+    '</div>',
+    '<div class="hud__tools">',
+    '  <button type="button" class="hud__mute" aria-label="切换音效">音效 开</button>',
+    '  <button type="button" class="hud__pause" aria-label="暂停游戏"><i></i><i></i></button>',
+    '</div>',
     '<div class="powerups" data-powerups></div>',
+    '<div class="hud__indicators">',
     '<div class="score-multiplier" data-multiplier>',
     '  <span class="score-multiplier__value">×1.0</span>',
     '  <span class="score-multiplier__combo" data-combo></span>',
     '  <span class="score-multiplier__bar"><i data-combo-fill></i></span>',
     '</div>',
     '<div class="hud__difficulty" data-difficulty>普通</div>',
+    '<div class="hud__god" data-god>无敌模式 · 测试中</div>',
     '<div class="intensity" data-intensity>',
     '  <span class="intensity__label">强度</span>',
     '  <span class="intensity__bar"><i data-intensity-fill></i></span>',
     '  <span class="intensity__surge">压力波!</span>',
+    '</div>',
     '</div>',
     '<div class="screen-flash" data-flash aria-hidden="true"></div>',
   ].join('');
@@ -60,14 +67,14 @@ export function createHud(container) {
   const intensityBox = root.querySelector('[data-intensity]');
   const intensityFill = root.querySelector('[data-intensity-fill]');
 
-  // 六种道具各一个状态条，初始隐藏；每帧只改文本与进度条，不重建 DOM
+  // 五种道具各一个状态条，初始隐藏；每帧只改文本与进度条，不重建 DOM
   const powerupBar = root.querySelector('[data-powerups]');
   const powerupNodes = {};
-  for (const type of ['magnet', 'shield', 'spring', 'jetpack', 'skate']) {
+  for (const type of POWERUP_ORDER) {
     const chip = document.createElement('div');
     chip.className = `powerup powerup--${type}`;
     chip.innerHTML = [
-      `<span class="powerup__icon">${{ magnet: '磁', shield: '盾', spring: '弹', jetpack: '喷', skate: '板' }[type]}</span>`,
+      `<span class="powerup__icon">${POWERUP_GLYPH[type]}</span>`,
       '<span class="powerup__info">',
       '  <span class="powerup__name"></span>',
       '  <span class="powerup__time"></span>',
@@ -90,56 +97,29 @@ export function createHud(container) {
     best: root.querySelector('[data-field="best"]'),
   };
 
-  // ---------- 开局难度选择面板 ----------
-  const startScreen = document.createElement('div');
-  startScreen.className = 'start-screen is-visible';
-  startScreen.innerHTML = [
-    '<div class="start-screen__panel">',
-    '  <h1 class="start-screen__title">地铁跑酷</h1>',
-    '  <p class="start-screen__subtitle">选择难度</p>',
-    '  <div class="difficulty-cards">',
-    '    <button type="button" class="difficulty-card" data-mode="normal">',
-    '      <span class="difficulty-card__name">普通</span>',
-    '      <span class="difficulty-card__tag">经典节奏 · 稳步加速</span>',
-    '      <span class="difficulty-card__desc">14 → 25 速度，障碍逐阶段变密，留足反应时间</span>',
-    '      <span class="difficulty-card__best">历史最高 <b data-field="best-normal">0</b></span>',
-    '    </button>',
-    '    <button type="button" class="difficulty-card difficulty-card--hell" data-mode="hell">',
-    '      <span class="difficulty-card__name">地狱</span>',
-    '      <span class="difficulty-card__tag">起步即高速 · 车流成串</span>',
-    '      <span class="difficulty-card__desc">20 → 32 速度，间距砍半、双道成常态，还有周期压力波与自适应压迫</span>',
-    '      <span class="difficulty-card__best">历史最高 <b data-field="best-hell">0</b></span>',
-    '    </button>',
-    '  </div>',
-    '  <p class="start-screen__hint">A / D 或 ← / → 换道　空格跳跃　S / ↓ 滑铲</p>',
-    '</div>',
-  ].join('');
-  container.appendChild(startScreen);
-
-  const startBestFields = {
-    normal: startScreen.querySelector('[data-field="best-normal"]'),
-    hell: startScreen.querySelector('[data-field="best-hell"]'),
-  };
-
   // ---------- 游戏结束面板 ----------
   const overlay = document.createElement('div');
   overlay.className = 'gameover';
   overlay.innerHTML = [
-    '<div class="gameover__panel">',
-    '  <h2 class="gameover__title">游戏结束</h2>',
+    '<section class="gameover__panel station-panel" role="dialog" aria-modal="true" aria-labelledby="result-title">',
+    '  <header class="station-panel__header">',
+    '    <h2 class="gameover__title" id="result-title">本局结算</h2>',
+    '    <span class="station-panel__mode" data-field="go-mode"></span>',
+    '  </header>',
+    '  <div class="gameover__headline"><div><span>本局得分</span><strong data-field="go-score">0</strong></div><span data-field="go-record" hidden>新纪录</span></div>',
     '  <dl class="gameover__stats">',
     '    <div class="gameover__row"><dt>本局距离</dt><dd><strong data-field="go-distance">0</strong> m</dd></div>',
     '    <div class="gameover__row gameover__row--coins"><dt>本局金币</dt><dd><strong data-field="go-coins">0</strong> 枚</dd></div>',
-    '    <div class="gameover__row"><dt>本局得分</dt><dd><strong data-field="go-score">0</strong></dd></div>',
+    '    <div class="gameover__row gameover__row--best"><dt>历史最高</dt><dd><strong data-field="go-best">0</strong></dd></div>',
     '    <div class="gameover__row gameover__row--combo"><dt>最高连击</dt><dd><strong data-field="go-combo">0</strong></dd></div>',
     '    <div class="gameover__row gameover__row--multiplier"><dt>最终倍率</dt><dd><strong data-field="go-multiplier">×1.0</strong></dd></div>',
-    '    <div class="gameover__row gameover__row--best"><dt>历史最高</dt><dd><strong data-field="go-best">0</strong></dd></div>',
     '  </dl>',
+    '  <p class="gameover__unlock" data-field="go-unlock" hidden></p>',
     '  <div class="gameover__actions">',
-    '    <button type="button" class="gameover__btn">重新开始</button>',
+    '    <button type="button" class="gameover__btn gameover__btn--restart station-primary">再跑一次 <span aria-hidden="true">↗</span></button>',
     '    <button type="button" class="gameover__btn gameover__btn--menu">切换难度</button>',
     '  </div>',
-    '</div>',
+    '</section>',
   ].join('');
   container.appendChild(overlay);
 
@@ -150,8 +130,11 @@ export function createHud(container) {
     best: overlay.querySelector('[data-field="go-best"]'),
     combo: overlay.querySelector('[data-field="go-combo"]'),
     multiplier: overlay.querySelector('[data-field="go-multiplier"]'),
+    unlock: overlay.querySelector('[data-field="go-unlock"]'),
+    mode: overlay.querySelector('[data-field="go-mode"]'),
+    record: overlay.querySelector('[data-field="go-record"]'),
   };
-  const restartButton = overlay.querySelector('.gameover__btn');
+  const restartButton = overlay.querySelector('.gameover__btn--restart');
 
   // 缓存上一次显示的值，只有变化时才写 DOM，避免无谓的布局计算
   const shown = { distance: null, coins: null, score: null, best: null };
@@ -230,39 +213,24 @@ export function createHud(container) {
     vignette.style.opacity = String(v * 0.95);
   }
 
-  /** 更新选择面板上某个难度的历史最高分 */
-  function setStartBest(mode, value) {
-    if (startBestFields[mode]) startBestFields[mode].textContent = String(value);
-  }
-
-  /** 显示开局难度选择面板（同时隐藏 HUD） */
-  function showStartScreen() {
-    startScreen.classList.add('is-visible');
-    root.classList.add('is-hidden');
-  }
-
-  function hideStartScreen() {
-    startScreen.classList.remove('is-visible');
-    root.classList.remove('is-hidden');
-  }
-
-  /** 绑定难度卡片点击，回传 'normal' / 'hell' */
-  function onSelectDifficulty(handler) {
-    for (const card of startScreen.querySelectorAll('.difficulty-card')) {
-      card.addEventListener('click', () => handler(card.dataset.mode));
-    }
-  }
-
   /** 显示结束面板，并填入本局成绩 */
   function showGameOver(stats) {
-    overlayFields.distance.textContent = String(stats.distance);
-    overlayFields.coins.textContent = String(stats.coins);
-    overlayFields.score.textContent = String(stats.score);
-    overlayFields.best.textContent = String(stats.best);
+    overlayFields.distance.textContent = stats.distance.toLocaleString('zh-CN');
+    overlayFields.coins.textContent = stats.coins.toLocaleString('zh-CN');
+    overlayFields.score.textContent = stats.score.toLocaleString('zh-CN');
+    overlayFields.best.textContent = stats.best.toLocaleString('zh-CN');
+    overlayFields.mode.textContent = stats.difficulty;
+    overlayFields.record.hidden = !stats.newBest;
     overlayFields.combo.textContent = String(stats.bestCombo ?? 0);
     overlayFields.multiplier.textContent = `×${(stats.multiplier ?? 1).toFixed(1)}`;
+    const unlockedSkins = stats.unlockedSkinNames || [];
+    overlayFields.unlock.hidden = unlockedSkins.length === 0;
+    overlayFields.unlock.textContent = unlockedSkins.length
+      ? `新皮肤解锁：${unlockedSkins.join('、')}`
+      : '';
     overlay.classList.add('is-visible');
     root.classList.add('is-hidden'); // 结束界面弹出时隐藏 HUD，避免遮挡
+    restartButton.focus({ preventScroll: true });
   }
 
   /** 隐藏结束面板并恢复 HUD */
@@ -292,10 +260,26 @@ export function createHud(container) {
   }
 
   const muteButton = root.querySelector('.hud__mute');
+  const pauseButton = root.querySelector('.hud__pause');
 
   /** 绑定静音开关 */
   function onToggleMute(handler) {
     muteButton.addEventListener('click', handler);
+  }
+
+  /** 绑定右上角暂停按钮 */
+  function onPause(handler) {
+    pauseButton.addEventListener('click', handler);
+  }
+
+  /** 暂停面板弹出时隐藏按钮，避免重复点击 */
+  function setPauseVisible(visible) {
+    pauseButton.classList.toggle('is-hidden', !visible);
+  }
+
+  /** 整块 HUD 的显隐（开始界面/切换难度时收起） */
+  function setVisible(visible) {
+    root.classList.toggle('is-hidden', !visible);
   }
 
   /** 更新静音按钮文案 */
@@ -304,9 +288,14 @@ export function createHud(container) {
     muteButton.classList.toggle('is-muted', muted);
   }
 
+  /** 无敌模式常驻角标：开启时醒目显示，提醒测试者当前不计分难度 */
+  function setGodMode(enabled) {
+    root.querySelector('[data-god]').classList.toggle('is-on', enabled);
+  }
+
   return {
-    setStats, setPowerups, setDifficulty, setIntensity, setScoreInfo, setDanger, setStartBest,
-    flash, showStartScreen, hideStartScreen, onSelectDifficulty,
-    showGameOver, hideGameOver, onRestart, onBackToMenu, onToggleMute, setMuted,
+    setStats, setPowerups, setDifficulty, setIntensity, setScoreInfo, setDanger,
+    flash, showGameOver, hideGameOver, onRestart, onBackToMenu,
+    onToggleMute, setMuted, onPause, setPauseVisible, setVisible, setGodMode,
   };
 }

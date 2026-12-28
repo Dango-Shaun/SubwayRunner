@@ -74,6 +74,18 @@ export function createSceneManager(container) {
   let captureShot = null; // null = 相机在常规机位
   let flightLift = 0; // 当前插值后的抬升量（喷气背包飞行时相机跟着往上抬）
   let flightLiftTarget = 0;
+  // 隧道封中间道时，相机要横向避让到玩家所在通道，否则会被 9.62m 高的封墙整个埋住
+  // （相机固定 x=0、y=6.2，正好在中间道墙体内）。null = 不避让，用常规机位。
+  let laneFollowX = null;
+  // 常规机位的"镜头跟随"：玩家换道时镜头跟着大幅平移（对齐地铁跑酷正版手感），
+  // 人物几乎被带到画面居中，换道的位移感明显。
+  let playerX = 0;
+  // 跟随比例 1.0：镜头完全跟着玩家横向移动，人物始终居中——换道时整条世界横移，
+  // 这正是正版地铁跑酷的手感（人物固定居中、背景在动），跟随感最明显。
+  const CAMERA_X_FOLLOW = 1.0;
+  // 跟随速率 20/s（指数逼近）：约 0.1s 内贴合玩家实时位置，几乎没有额外延迟。
+  // 玩家换道动画本身 0.3s 的平滑已经够柔，镜头不再叠加滞后，否则会有"追不上"的拖沓感。
+  const CAMERA_X_SPEED = 20;
 
   /**
    * 喷气背包飞行高度变化时调用：相机跟着抬高一部分，
@@ -82,6 +94,24 @@ export function createSceneManager(container) {
    */
   function setFlightLift(lift) {
     flightLiftTarget = Math.max(0, lift);
+  }
+
+  /**
+   * 隧道封路视野避让：只在中道被封的隧道内调用。
+   * 让相机横向平滑跟随玩家所在的安全通道，避免被封墙埋住导致整屏是墙。
+   * @param {number|null} x 目标 X（玩家实时 X）；null 表示回到常规中央机位
+   */
+  function setLaneFollow(x) {
+    laneFollowX = x;
+  }
+
+  /**
+   * 常规机位的镜头软跟随：每帧传入玩家实时 X（换道动画中本身就是平滑值）。
+   * 镜头目标 = 基准机位 + 玩家X × 1.0；封中道隧道的全量避让优先级更高。
+   * @param {number} x 玩家当前世界 X
+   */
+  function setPlayerX(x) {
+    playerX = x;
   }
 
   /**
@@ -105,6 +135,18 @@ export function createSceneManager(container) {
   /** 每帧推进相机（主循环始终调用；没有演出时只处理飞行抬升） */
   function updateCamera(deltaTime) {
     if (!captureShot) {
+      // 横向目标：封中间道隧道的全量避让优先；平时走"软跟随"
+      // （跟玩家 X 的 100%，人物始终居中）。视线的 x 同步平移同样的量，保持"平行向前看"。
+      const targetX = laneFollowX === null
+        ? homePosition.x + playerX * CAMERA_X_FOLLOW
+        : laneFollowX;
+      if (Math.abs(camera.position.x - targetX) > 0.001) {
+        const speed = laneFollowX === null ? CAMERA_X_SPEED : 4; // 避让慢一点更稳
+        const stepX = (targetX - camera.position.x) * Math.min(1, speed * deltaTime);
+        camera.position.x += stepX;
+        lookTarget.x += stepX; // 视线跟着镜头平移，相对方向不变
+      }
+
       // 飞行抬升：只抬 55% 的高度、视线抬 75%，既跟得住又不让跑道消失
       if (Math.abs(flightLift - flightLiftTarget) > 0.001) {
         flightLift += (flightLiftTarget - flightLift) * Math.min(1, 5 * deltaTime);
@@ -136,6 +178,8 @@ export function createSceneManager(container) {
     captureShot = null;
     flightLift = 0;
     flightLiftTarget = 0;
+    laneFollowX = null; // 重开回到中央机位，不残留上一局的避让偏移
+    playerX = 0; // 软跟随基准也归零（新一局玩家从中间道起跑）
     camera.position.copy(homePosition);
     lookTarget.copy(homeLook);
     camera.lookAt(lookTarget);
@@ -177,6 +221,8 @@ export function createSceneManager(container) {
     updateCamera,
     resetCamera,
     setFlightLift,
+    setLaneFollow,
+    setPlayerX,
     render() {
       renderer.render(scene, camera);
     },

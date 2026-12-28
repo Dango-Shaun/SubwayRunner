@@ -61,6 +61,11 @@ export function createCollisionSystem() {
    * @returns {object|null} 命中的第一个障碍物，没有则返回 null
    */
   function check(player, state, obstacles) {
+    // 测试用无敌模式：屏蔽一切碰撞伤害（唯一死亡入口就在本函数的返回值之后），
+    // 让测试者能长距离跑动验证隧道/道具生成，而不会被障碍打断。
+    // 放在最前面，连碰撞盒都不用算，零性能开销。
+    if (state.godMode) return null;
+
     updatePlayerBox(player, state);
     const playerZ = player.root.position.z; // 玩家恒定在 z = 0
 

@@ -15,8 +15,8 @@ export const DIFFICULTY_MODES = {
     id: 'normal',
     name: '普通',
     tagline: '经典节奏 · 稳步加速',
-    description: '14 → 25 的速度曲线，障碍逐阶段变密，留足反应时间。',
-    speed: { base: 14, max: 25, rampStart: 150, rampEnd: 2800 },
+    description: '14 → 25 起步加速，之后随距离持续变快、没有上限；障碍逐阶段变密，越跑越考验反应。',
+    speed: { base: 14, max: 25, rampStart: 150, rampEnd: 2800, endlessRate: 0.16 },
     phases: { beginner: 600, intermediate: 1800 },
     gap: { start: 1.7, end: 0.85, rampStart: 300, rampEnd: 2400, minDistance: 20 },
     blocked: { beginner: 0.3, intermediate: 0.55, advanced: 0.75 },
@@ -29,8 +29,8 @@ export const DIFFICULTY_MODES = {
     id: 'hell',
     name: '地狱',
     tagline: '起步即高速 · 车流成串',
-    description: '20 → 32 起步加速、障碍间距砍半、双车道成常态，另有周期压力波与自适应压迫。',
-    speed: { base: 20, max: 32, rampStart: 60, rampEnd: 1600 },
+    description: '20 → 32 起步即高速、之后持续加速无上限；障碍间距砍半、双车道成常态，另有周期压力波与自适应压迫。',
+    speed: { base: 20, max: 32, rampStart: 60, rampEnd: 1600, endlessRate: 0.19 },
     phases: { beginner: 250, intermediate: 800 }, // 难度阶段来得早得多
     gap: { start: 1.15, end: 0.55, rampStart: 100, rampEnd: 1200, minDistance: 14 },
     blocked: { beginner: 0.7, intermediate: 0.9, advanced: 1.0 },
@@ -124,8 +124,16 @@ export function speedAt(distance, pressure = 0, mode) {
   const curve = config.speed;
   const t = clamp01((distance - curve.rampStart) / (curve.rampEnd - curve.rampStart));
   const base = curve.base + (curve.max - curve.base) * smoothstep(t);
+  // 【无上限持续加速】rampEnd 之后主曲线封顶在 max，但从这里开始叠加一条
+  // 平方根缓增曲线：跑得越久越快，永不上限，但增速随距离递减 —— 不会像线性
+  // 那样数值爆炸，也不会突然加速。以普通模式 endlessRate=0.16 为例：
+  //   2800m→25、10000m→~29、30000m→~32、100000m→~36，长时间仍可控。
+  // 平方根保证「越跑越快」的承诺永远成立（任意距离导数 > 0），只是越来越慢。
+  const endless = curve.endlessRate
+    ? curve.endlessRate * Math.sqrt(Math.max(0, distance - curve.rampEnd))
+    : 0;
   const surge = surgeAt(distance, mode);
-  return base + config.pressure.speedBonus * pressure + config.pressure.surgeSpeed * surge;
+  return base + endless + config.pressure.speedBonus * pressure + config.pressure.surgeSpeed * surge;
 }
 
 /** 两次生成之间应间隔的「时间」（秒） */

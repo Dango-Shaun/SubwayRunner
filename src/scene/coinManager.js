@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { laneX, LANE_COUNT, TRAIN, POWERUP } from '../core/constants.js';
 import { trainSurfaceTop } from '../core/surfaceSystem.js';
 
@@ -33,6 +34,102 @@ const SKY_TRAIL_COUNT = 12; // 一串 12 枚 ≈ 44m，恰好覆盖喷气背包�
 // 金黄色：与橙色路障(0xff8a3d)、红色横杆(0xe63946)、蓝色列车(0x3b5bdb)区分开
 const COIN_COLOR = 0xffd24a;
 
+/**
+ * 精细金币几何：把多层次的浮雕合并成单个几何体，顶点色承载明暗分层。
+ *
+ * 设计目标：卡通低模风格下的"精致感" —— 靠层次与轮廓，不靠面数堆砌。
+ * 构成（金币圆面朝 ±Y，createCoin 里旋转 90° 朝摄像机）：
+ *   - 主体圆盘 + 外缘亮环（主体金的明暗两档）
+ *   - 内凹圆盘（暗一档）营造"铸造"的层次
+ *   - 双面五角星浮雕（正面朝玩家，背面在翻转时也能看到）
+ *   - 圆周滚花 24 道（侧面细齿，转动时有金属反光感）
+ *
+ * 性能：所有部件 mergeGeometries 成一个 geometry + 一种 vertexColors 材质，
+ * 金币仍是 1 个 Mesh / 1 draw call，只是三角形数从 32 增到约 720（池化 48 个，一次性建好）。
+ * 碰撞半径 COIN_RADIUS 与厚度 COIN_THICKNESS 完全不变 —— 收集判定不受影响。
+ */
+function buildCoinGeometry() {
+  const parts = [];
+  // 顶点色工具：给一个几何体的所有顶点刷同一颜色。
+  // 注意统一转非 indexed —— ExtrudeGeometry(五角星) 是非索引的，其余是索引的，
+  // mergeGeometries 要求全部一致，否则静默返回 null。
+  const tinted = (geometry, hex) => {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    const color = new THREE.Color(hex);
+    const count = flat.getAttribute('position').count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+    }
+    flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return flat;
+  };
+
+  // 1. 主体圆盘：金币的"底"，亮金
+  const body = new THREE.CylinderGeometry(COIN_RADIUS, COIN_RADIUS, COIN_THICKNESS, 24);
+  parts.push(tinted(body, 0xffd24a));
+
+  // 2. 外缘亮环：贴着正反两面各一圈，制造"边缘倒角"的明暗
+  for (const sign of [1, -1]) {
+    const rim = new THREE.TorusGeometry(COIN_RADIUS * 0.9, 0.018, 4, 24);
+    rim.rotateX(Math.PI / 2);
+    rim.translate(0, sign * (COIN_THICKNESS / 2 + 0.004), 0);
+    parts.push(tinted(rim, 0xffe585));
+  }
+
+  // 3. 内凹圆盘：比主体略低一档的暖金，形成"铸造内圈"
+  for (const sign of [1, -1]) {
+    const inner = new THREE.CylinderGeometry(COIN_RADIUS * 0.7, COIN_RADIUS * 0.7, 0.012, 24);
+    inner.translate(0, sign * (COIN_THICKNESS / 2 + 0.002), 0);
+    parts.push(tinted(inner, 0xefae1f));
+  }
+
+  // 4. 五角星浮雕：正面一枚（玩家主要看到它），背面一枚（翻转时出现）
+  const starPoints = 5;
+  const starOuter = COIN_RADIUS * 0.5;
+  const starInner = COIN_RADIUS * 0.22;
+  for (const sign of [1, -1]) {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < starPoints * 2; i++) {
+      const r = i % 2 === 0 ? starOuter : starInner;
+      const angle = (i / (starPoints * 2)) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(angle) * r;
+      const y = Math.sin(angle) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    const star = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.016, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 1,
+    });
+    // ExtrudeGeometry 在 XY 平面挤出；转成金币的 XZ 圆面（法线沿 Y）
+    star.rotateX(-Math.PI / 2);
+    star.translate(0, sign * (COIN_THICKNESS / 2 + 0.012), 0);
+    parts.push(tinted(star, 0xfff3b0)); // 星标最亮，远处也能认出"这是钱"
+  }
+
+  // 5. 圆周滚花：24 道细齿沿侧面排布，转动时产生细碎的金属反光
+  const ridgeGeometry = new THREE.BoxGeometry(0.012, COIN_THICKNESS * 0.92, 0.02);
+  for (let i = 0; i < 24; i++) {
+    const angle = (i / 24) * Math.PI * 2;
+    const ridge = ridgeGeometry.clone();
+    ridge.rotateY(-angle);
+    ridge.translate(
+      Math.cos(angle) * COIN_RADIUS,
+      0,
+      Math.sin(angle) * COIN_RADIUS
+    );
+    parts.push(tinted(ridge, 0xe8a91c));
+  }
+
+  const merged = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  ridgeGeometry.dispose();
+  return merged;
+}
+
 /** 线性同余随机（与障碍物相同的做法，序列可复现） */
 function createRandom(seed) {
   let value = seed;
@@ -55,8 +152,9 @@ export function createCoinManager(scene, state, getObstacles) {
   let random = createRandom(SEED);
 
   // ---------- 共用几何体与材质 ----------
-  const geometry = new THREE.CylinderGeometry(COIN_RADIUS, COIN_RADIUS, COIN_THICKNESS, 16);
-  const material = new THREE.MeshLambertMaterial({ color: COIN_COLOR });
+  // 精细浮雕几何 + 顶点色：仍是单个 Mesh / draw call，碰撞半径与厚度不变。
+  const geometry = buildCoinGeometry();
+  const material = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
 
   function createCoin() {
     const root = new THREE.Group();

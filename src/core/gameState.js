@@ -34,6 +34,10 @@ export function createGameState() {
     skateTime: 0, // 滑板：被撞碎板免死一次
     invulnerableTime: 0, // 护盾破碎后的短暂无敌，避免同一障碍连续命中
 
+    // 测试用无敌：屏蔽一切碰撞伤害，专供验证长隧道/封路/道具等远处内容。
+    // 属于"设置"而非本局状态——跨局保留（重开不清），但默认关闭，需玩家显式开启。
+    godMode: false,
+
     // ---------- 难度模式 ----------
     difficulty: 'normal', // 'normal' | 'hell'（跨局保留，由开局选择面板设置）
     pressure: 0, // 自适应压迫值 0~1：连续无失误越久越高，出事归零
@@ -48,6 +52,7 @@ export function createGameState() {
     comboMultiplier: 1, // 连击提供的倍率
     milestoneMultiplier: 1, // 距离里程碑提供的倍率
     coinScore: 0, // 已按收集时倍率结算的金币总分
+    distanceScore: 0, // 已按当帧倍率逐米结算的距离分（连击断裂不回溯，清零走 scoreSystem.reset()）
   };
 }
 

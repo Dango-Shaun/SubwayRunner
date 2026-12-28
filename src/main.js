@@ -4,6 +4,7 @@ import { createTrackManager } from './scene/trackManager.js';
 import { createObstacleManager } from './scene/obstacleManager.js';
 import { createCoinManager } from './scene/coinManager.js';
 import { createCityManager } from './scene/cityManager.js';
+import { createEnvironmentManager, regionAtTime } from './scene/environmentManager.js';
 import { createPlayer } from './scene/player.js';
 import { createPlayerControl } from './core/playerControl.js';
 import { createCollisionSystem } from './core/collisionSystem.js';
@@ -26,7 +27,9 @@ import {
   intensityAt,
 } from './core/difficulty.js';
 import { createInputManager } from './input/inputManager.js';
-import { createHud } from './ui/hud.js';
+import { createUI } from './ui/index.js';
+import { hasSeenOnboarding, markOnboardingSeen } from './core/firstRun.js';
+import { loadSkinProgress, recordRunDistance, selectSkin } from './core/skins.js';
 import { MAX_DELTA_TIME, laneX, POWERUP, POWERUP_STYLE, CHASER } from './core/constants.js';
 
 /**
@@ -37,16 +40,19 @@ import { MAX_DELTA_TIME, laneX, POWERUP, POWERUP_STYLE, CHASER } from './core/co
 // ---------- 装配 ----------
 const app = document.querySelector('#app');
 const state = createGameState();
+let skinProgress = loadSkinProgress();
 state.bestScore = loadBestScore(state.difficulty); // 每个难度单独一条最高纪录
 
 const sceneManager = createSceneManager(app);
-const trackManager = createTrackManager(sceneManager.scene, state);
+const trackManager = createTrackManager(sceneManager.scene, state, regionAtTime);
 // 障碍生成器读取主题计划：长隧道里会按计划封住 1~2 条车道
 const obstacleManager = createObstacleManager(
   sceneManager.scene,
   state,
   (distance) => trackManager.getThemeInfoAtDistance(distance),
   (distance) => trackManager.getThemeExitAt(distance),
+  () => trackManager.getThemePlans(),
+  trackManager.getTunnelVisualStyle,
 );
 // 金币：与障碍物同速同坐标；传入障碍物读取函数，避免金币直接长在障碍物里面
 const coinManager = createCoinManager(sceneManager.scene, state, () => obstacleManager.getActive());
@@ -62,9 +68,16 @@ const powerupManager = createPowerupManager(
 );
 // 城市环境：纯装饰，与赛道同速循环，不参与任何玩法判定
 const cityManager = createCityManager(sceneManager.scene, state);
+// 传入隧道计划，环境只避让会穿过墙体的构件。
+const environmentManager = createEnvironmentManager(
+  sceneManager.scene,
+  state,
+  () => trackManager.getThemePlans(),
+  trackManager.getTunnelRoofs,
+);
 
 // 玩家：放在中间车道（laneX(1) === 0）、赛道上（y = 0 时脚底正好触地）、z = 0
-const player = createPlayer();
+const player = createPlayer({ skinId: skinProgress.selectedSkinId });
 player.root.position.set(laneX(state.laneIndex), 0, 0);
 sceneManager.scene.add(player.root);
 
@@ -90,6 +103,20 @@ const chaserManager = createChaserManager(
 // 控制层与输入层：输入 -> 控制（判断动作是否合法、改状态）-> 玩家模型（表现与运动）
 const playerControl = createPlayerControl(state);
 createInputManager({
+  isGameplayActive: () => state.status === 'running',
+  onPause: () => {
+    // 规则页开着时 Esc/P 只关浮层。若照旧走 resumeGame，游戏会在规则页
+    // 遮罩背后继续跑（ui.help 未隐藏），玩家看不见画面直接被撞死。
+    if (ui.help.isOpen()) {
+      closeHelp();
+      return;
+    }
+    if (state.status === 'running') pauseGame();
+    else if (state.status === 'paused') resumeGame();
+    else if (state.status === 'ready' || state.status === 'gameover') {
+      // 开始界面/结算界面按 Esc 不清屏，交给界面自己的按钮
+    }
+  },
   onLeft: () => playerControl.moveLeft(),
   onRight: () => playerControl.moveRight(),
   // 只有动作真的被接受时才配音效（越界/冲突的输入不发声）
@@ -107,7 +134,8 @@ const powerupSystem = createPowerupSystem(state);
 const scoreSystem = createScoreSystem(state);
 
 // ---------- 界面 ----------
-const hud = createHud(app);
+const ui = createUI(app);
+const hud = ui.hud;
 hud.setStats({ distance: 0, score: 0, coins: 0, best: state.bestScore });
 
 /** 把当前成绩同步到 HUD（距离取整数米） */
@@ -132,11 +160,16 @@ function endGame() {
   state.status = 'gameover';
 
   // 只有真正打破纪录才写入；纪录按当前难度分开存
-  if (state.score > state.bestScore) {
+  const newBest = state.score > state.bestScore;
+  if (newBest) {
     state.bestScore = state.score;
     saveBestScore(state.bestScore, state.difficulty);
-    hud.setStartBest(state.difficulty, state.bestScore);
+    ui.start.setBest(state.difficulty, state.bestScore);
   }
+
+  const skinResult = recordRunDistance(skinProgress, state.distance, state.difficulty);
+  skinProgress = skinResult.progress;
+  const unlockedSkinNames = skinResult.unlockedSkins.map((skin) => skin.name);
 
   // 反馈：受击挣扎 + 追逐者扑上来抓住 + 相机飞到抓捕特写，
   // 演出播完（0.9s 镜头飞行 + 抓住后的持续挣扎）再弹面板
@@ -152,8 +185,11 @@ function endGame() {
     score: state.score,
     coins: state.coins,
     best: state.bestScore,
+    newBest,
+    difficulty: getModeConfig(state.difficulty).name,
     bestCombo: state.bestCombo,
     multiplier: scoreSystem.getMultiplier(),
+    unlockedSkinNames,
   };
   setTimeout(() => {
     if (state.status === 'gameover') hud.showGameOver(result);
@@ -176,6 +212,7 @@ function startGame(modeId) {
   coinManager.clear(); // 清空未收集的金币，并重置生成与随机状态
   powerupManager.clear(); // 清空未拾取的道具
   effectManager.clear(); // 清掉上一局残留的特效
+  environmentManager.reset(); // 回到晨光校园并清空上一局天气状态
   player.root.position.set(laneX(state.laneIndex), 0, 0);
   player.resetVisual(); // 复位受击姿势与道具光效
   sceneManager.resetCamera(); // 相机从抓捕特写回到常规机位
@@ -189,8 +226,16 @@ function startGame(modeId) {
   hud.setDifficulty(config, mode.name);
   hud.setIntensity(0, false);
   hud.setPowerups([]);
+  hud.setGodMode(state.godMode); // 无敌跨局保留，重开后角标要与状态一致
+  ui.pause.setGodMode(state.godMode);
+  ui.help.hide();
+  ui.onboarding.hide();
+  ui.pause.hide();
+  ui.start.hide();
+  helpPausedGame = false;
   hud.hideGameOver();
-  hud.hideStartScreen();
+  hud.setVisible(true);
+  hud.setPauseVisible(true);
   refreshHud();
   state.status = 'running';
   lastTime = performance.now(); // 防止暂停期间累积出过大的 deltaTime
@@ -199,20 +244,107 @@ function startGame(modeId) {
 /** 回到难度选择（结束面板上的「切换难度」） */
 function backToMenu() {
   state.status = 'ready';
+  ui.pause.hide();
+  ui.help.hide();
+  ui.onboarding.hide();
   hud.hideGameOver();
+  hud.setVisible(false);
   hud.setDanger(0);
   sceneManager.resetCamera();
   chaserManager.reset(laneX(state.laneIndex));
-  hud.setStartBest('normal', loadBestScore('normal'));
-  hud.setStartBest('hell', loadBestScore('hell'));
-  hud.showStartScreen();
+  ui.start.setBest('normal', loadBestScore('normal'));
+  ui.start.setBest('hell', loadBestScore('hell'));
+  ui.start.show();
 }
 
-hud.onRestart(() => startGame(state.difficulty));
-hud.onSelectDifficulty(startGame);
-hud.onBackToMenu(backToMenu);
-hud.onToggleMute(() => {
-  hud.setMuted(audioManager.toggleMute());
+// ---------- 暂停 ----------
+function pauseGame() {
+  if (state.status !== 'running') return;
+  state.status = 'paused';
+  ui.pause.setStats({ distance: Math.floor(state.distance), score: state.score, difficulty: getModeConfig(state.difficulty).name });
+  ui.pause.show();
+  hud.setPauseVisible(false);
+}
+
+function resumeGame() {
+  if (state.status !== 'paused') return;
+  ui.pause.hide();
+  hud.setPauseVisible(true);
+  state.status = 'running';
+  lastTime = performance.now(); // 暂停期间的时间不计入本帧 delta
+}
+
+// ---------- 规则页 / 引导 ----------
+let helpPausedGame = false; // 从游戏中打开规则页时，关闭后要自动继续
+
+function openHelp() {
+  if (state.status === 'running') {
+    pauseGame();
+    helpPausedGame = true;
+  }
+  ui.help.show();
+}
+
+function closeHelp() {
+  ui.help.hide();
+  if (helpPausedGame) {
+    helpPausedGame = false;
+    resumeGame();
+  }
+}
+
+function toggleMute() {
+  const muted = audioManager.toggleMute();
+  hud.setMuted(muted);
+  ui.start.setMuted(muted);
+  ui.pause.setMuted(muted);
+}
+
+/** 测试用无敌开关：碰撞系统读 state.godMode 屏蔽伤害，这里只管状态与界面提示。
+ *  跨局保留（resetGameState 不清），但重开会重新同步角标，避免提示与状态脱节。 */
+function toggleGodMode() {
+  state.godMode = !state.godMode;
+  hud.setGodMode(state.godMode);
+  ui.pause.setGodMode(state.godMode);
+}
+
+// ---------- 绑定 ----------
+ui.hud.onRestart(() => startGame(state.difficulty));
+ui.hud.onBackToMenu(backToMenu);
+ui.hud.onPause(pauseGame);
+ui.hud.onToggleMute(toggleMute);
+
+ui.start.onStart((mode) => startGame(mode));
+ui.start.onOpenHelp(openHelp);
+ui.start.onOpenOnboarding(() => ui.onboarding.show());
+ui.start.onToggleMute(toggleMute);
+
+ui.onboarding.onFinish(() => {
+  markOnboardingSeen();
+  ui.start.show();
+});
+
+ui.pause.onResume(resumeGame);
+ui.pause.onOpenHelp(openHelp);
+ui.pause.onRestart(() => startGame(state.difficulty));
+ui.pause.onBackToMenu(backToMenu);
+ui.pause.onToggleMute(toggleMute);
+ui.pause.onToggleGod(toggleGodMode);
+
+ui.help.onClose(closeHelp);
+
+ui.start.onOpenSkins(() => {
+  ui.skin.show(skinProgress, skinProgress.selectedSkinId);
+});
+ui.skin.onSelect((skinId) => {
+  skinProgress = selectSkin(skinProgress, skinId);
+  player.setSkin(skinProgress.selectedSkinId);
+  ui.start.setCharacter(player.getSkin());
+});
+
+// 切到后台自动暂停：回来不会发现角色已经撞死
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseGame();
 });
 
 // ---------- 主循环 ----------
@@ -240,6 +372,7 @@ function updateWorld(deltaTime) {
 
   // 2.1 城市环境（建筑 / 人行道 / 路灯 / 树 / 广告牌），与赛道同速循环
   cityManager.update(deltaTime);
+  environmentManager.update(deltaTime);
 
   // 3. 道具计时（在金币/碰撞之前推进，保证本帧状态一致）
   powerupSystem.update(deltaTime);
@@ -278,9 +411,27 @@ function updateWorld(deltaTime) {
     flying,
     state.skateTime > 0
   );
-  playerControl.update(deltaTime, player.root.position.x, player.isGrounded());
+  playerControl.update(
+    deltaTime,
+    player.root.position.x,
+    player.isGrounded(),
+    player.isJumpCharging()
+  );
   // 喷气飞行时相机跟着抬，避免角色在地平线附近缩成一个小点
   sceneManager.setFlightLift(flying ? player.root.position.y : 0);
+  // 镜头软跟随：玩家换道时相机跟着平移一部分（换道动画中 x 本身就是平滑值）
+  sceneManager.setPlayerX(player.root.position.x);
+
+  // 5.04 隧道封路视野避让（只针对封了中间道的隧道）：
+  //   相机固定 x=0、y=6.2，而中间道封墙从地面砌到 9.62m 顶棚——相机一旦进入
+  //   这段隧道就被埋进墙里，整屏只剩墙材质、什么都看不见。这里只在中间道被封时
+  //   让相机横向跟到玩家所在的安全通道。相机在玩家后方约 10m，故出洞后再缓冲
+  //   10m 才恢复中央机位，避免玩家已出洞、相机仍埋在洞内墙里。
+  //   隧道外 / 封边道的隧道一律不启用，保持跑酷原本稳定的中央参照系。
+  const tunnelZone = trackManager.getThemeExitAt(state.distance);
+  const middleBlocked = tunnelZone && tunnelZone.tunnel &&
+    tunnelZone.afterExit < 10 && tunnelZone.tunnel.blockedLanes.includes(1);
+  sceneManager.setLaneFollow(middleBlocked ? laneX(state.laneIndex) : null);
 
   // 5.05 追逐者：跟随玩家 X、按距离自然逼近；吃金币/道具能拉开距离
   chaserManager.update(deltaTime, player.root.position.x);
@@ -360,9 +511,13 @@ function loop() {
     // 世界冻结，但追逐者的扑击/抓捕演出要持续播放（面板延迟 1.25 秒弹出）
     chaserManager.tickLunge(deltaTime);
   }
-
-  // 相机演出（抓捕特写）在 gameover 时也要推进；常规状态下是空操作
-  sceneManager.updateCamera(deltaTime);
+  // paused：世界、相机、特效全部冻结，只保留渲染（暂停面板覆盖在上面）。
+  // 相机演出（抓捕特写）在 gameover 时仍要推进；常规状态下是空操作。
+  // 旧版 paused 也无条件调 updateCamera：避让/飞行目标被冻结但执行器没冻结，
+  // 暂停界面背后相机会继续横移/抬升 —— 修复：paused 时跳过。
+  if (state.status !== 'paused') {
+    sceneManager.updateCamera(deltaTime);
+  }
 
   // 渲染始终进行：结束界面是新的一帧，重开按钮也要能响应
   sceneManager.render();
@@ -370,19 +525,26 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-// 开局先停在难度选择界面：世界静止但持续渲染，面板背后能看到跑道。
-// 选完难度由 startGame() 把 status 切到 running。
+// 开局流程：世界静止但持续渲染，面板背后能看到跑道。
+// 第一次玩先走 3 步引导，看过之后直接进难度选择。
 hud.setDifficulty(state.difficulty, getModeConfig(state.difficulty).name);
-hud.setStartBest('normal', loadBestScore('normal'));
-hud.setStartBest('hell', loadBestScore('hell'));
-hud.showStartScreen();
+ui.start.setBest('normal', loadBestScore('normal'));
+ui.start.setBest('hell', loadBestScore('hell'));
+ui.start.setMuted(false);
+ui.start.setCharacter(player.getSkin());
+
+if (hasSeenOnboarding()) {
+  ui.start.show();
+} else {
+  ui.onboarding.show();
+}
 
 // 开发期调试钩子：仅 dev server 存在，生产构建会被摇树掉。
 // 用于无头验证道具效果（喷气飞行/滑板），不给游戏逻辑增加任何分支。
 if (import.meta.env.DEV) {
   window.__debug = {
     state, player, powerupSystem, chaserManager, powerupManager, coinManager,
-    trackManager, obstacleManager,
+    trackManager, obstacleManager, environmentManager, sceneManager,
   };
 }
 

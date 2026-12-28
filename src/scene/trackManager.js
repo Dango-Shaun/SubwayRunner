@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { paintedSurface } from './paintedTextures.js';
+import { createTunnelScenery, REGION_TUNNEL_STYLE, TUNNEL_STYLES } from './tunnelScenery.js';
 import {
   LANE_COUNT,
   LANE_WIDTH,
@@ -16,6 +18,14 @@ import {
 
 const THEME_INDEX = { street: 0, tunnel: 1, viaduct: 2 };
 const THEME_NAMES = ['street', 'tunnel', 'viaduct'];
+const TUNNEL_SEQUENCES = {
+  [REGION_TUNNEL_STYLE.shrine]: ['both', 'hall', 'gallery-left', 'service', 'gallery-right'],
+  [REGION_TUNNEL_STYLE.forest]: ['balcony', 'gallery-left', 'service', 'both', 'gallery-right', 'hall'],
+  [REGION_TUNNEL_STYLE.mountain]: ['both', 'gallery-right', 'hall', 'balcony', 'gallery-left', 'service'],
+};
+const DEFAULT_TUNNEL_SEQUENCE = ['gallery-left', 'service', 'gallery-right', 'hall'];
+
+export { TUNNEL_STYLES };
 
 /**
  * 一条车道上的铁路轨道几何（道床 / 枕木 / 钢轨），按整段合并成 3 个几何。
@@ -30,6 +40,7 @@ function buildRailwayGeometry() {
   const ballastParts = [];
   const tieParts = [];
   const railParts = [];
+  const headParts = [];
   const tieCount = Math.round(SEGMENT_LENGTH / RAIL.tieSpacing);
 
   for (let lane = 0; lane < LANE_COUNT; lane++) {
@@ -45,7 +56,15 @@ function buildRailwayGeometry() {
       const z = -SEGMENT_LENGTH / 2 + RAIL.tieSpacing / 2 + t * RAIL.tieSpacing;
       const tie = new THREE.BoxGeometry(2.36, 0.07, 0.26);
       tie.translate(cx, 0.025, z);
+      const tint = [0.78, 0.94, 0.85, 1, 0.89][(t * 7 + lane * 3) % 5];
+      const tieColors = new Float32Array(tie.attributes.position.count * 3).fill(tint);
+      tie.setAttribute('color', new THREE.BufferAttribute(tieColors, 3));
       tieParts.push(tie);
+      for (const side of [-1, 1]) {
+        const clip = new THREE.BoxGeometry(0.24, 0.025, 0.16);
+        clip.translate(cx + side * RAIL.gaugeHalf, 0.064, z);
+        railParts.push(clip);
+      }
     }
 
     // 两条钢轨：轨腰 + 轨头，轨头顶面 = RAIL.topY（车轮底面对齐这里）
@@ -56,150 +75,30 @@ function buildRailwayGeometry() {
       railParts.push(web);
       const head = new THREE.BoxGeometry(0.115, 0.03, SEGMENT_LENGTH);
       head.translate(x, 0.09, 0);
-      railParts.push(head);
+      headParts.push(head);
     }
   }
 
-  return {
-    ballast: mergeGeometries(ballastParts),
-    ties: mergeGeometries(tieParts),
-    rails: mergeGeometries(railParts),
-  };
+  return Object.fromEntries(Object.entries({
+    ballast: ballastParts,
+    ties: tieParts,
+    rails: railParts,
+    heads: headParts,
+  }).map(([name, parts]) => {
+    const geometry = mergeGeometries(parts);
+    parts.forEach((part) => part.dispose());
+    return [name, geometry];
+  }));
 }
 
 // ---------- 分段主题装饰 ----------
 // 三种主题按段交错铺开，段循环时按"在队列中的位置"重新分配，保证相邻段永远不同主题。
 // 所有装饰都只挂在段 Group 上，不参与高度场、碰撞与玩家位置。
 const THEME_COLORS = {
-  tunnelTile: 0xc3ccd6, // 浅灰瓷砖：受光后能看清细节，不再是漆黑一团
-  tunnelGrout: 0x8793a2, // 瓷砖缝 / 腰线
-  tunnelLight: 0xfff6da, // 顶灯灯管
-  tunnelFixture: 0x5b6775, // 灯罩与管线
-  tunnelRing: 0x9aa6b4, // 管片环门框
   viaductDeck: 0x3e4a63,
   viaductRail: 0x6c7f9e,
 };
 
-/**
- * 现实地铁隧道风格：浅灰瓷砖墙 + 分缝 + 深色腰线 + 广告牌 + 通风管 + 贯穿顶灯 + 两端管片环。
- *
- * 关键：墙面用受光的浅色 Lambert，而不是深色 Basic —— 之前那版 0x2c3546 深灰墙
- * 在隧道里看起来就是一整块黑板。瓷砖缝和广告把尺度感做出来，才像"地铁隧道"。
- * 顶棚 y=9.8（内面 9.62）高于喷气飞行时的相机最高点 9.06m（6.2 + 5.2×0.55），
- * 相机始终在隧道内部，喷气背包飞行也不会穿顶。
- */
-function buildTunnelDecor() {
-  const wallParts = [];
-  const groutParts = [];
-  const fixtureParts = [];
-  const lightParts = [];
-  const ringParts = [];
-  const adParts = [];
-
-  const wallMat = new THREE.MeshLambertMaterial({ color: THEME_COLORS.tunnelTile, side: THREE.DoubleSide });
-  const groutMat = new THREE.MeshLambertMaterial({ color: THEME_COLORS.tunnelGrout });
-  const fixtureMat = new THREE.MeshLambertMaterial({ color: THEME_COLORS.tunnelFixture });
-  const lightMat = new THREE.MeshBasicMaterial({ color: THEME_COLORS.tunnelLight });
-  const ringMat = new THREE.MeshLambertMaterial({ color: THEME_COLORS.tunnelRing });
-  const adMats = [
-    new THREE.MeshBasicMaterial({ color: 0x3b82f6 }),
-    new THREE.MeshBasicMaterial({ color: 0x14b8a6 }),
-    new THREE.MeshBasicMaterial({ color: 0xf59e0b }),
-  ];
-
-  // 墙体与顶棚（9.8m 高：给喷气背包飞行和抬升后的相机留出净空）
-  for (const side of [-1, 1]) {
-    const wall = new THREE.BoxGeometry(0.36, 9.8, SEGMENT_LENGTH);
-    wall.translate(side * 5.95, 4.9, 0);
-    wallParts.push(wall);
-  }
-  const roof = new THREE.BoxGeometry(12.26, 0.36, SEGMENT_LENGTH);
-  roof.translate(0, 9.8, 0);
-  wallParts.push(roof);
-
-  for (const side of [-1, 1]) {
-    const innerX = side * 5.78; // 比墙面内侧再往里 2cm，避免 z-fighting
-
-    // 瓷砖横缝：每 1.5m 一条
-    for (let y = 0.75; y < 9.5; y += 1.5) {
-      const seam = new THREE.BoxGeometry(0.02, 0.035, SEGMENT_LENGTH);
-      seam.translate(innerX, y, 0);
-      groutParts.push(seam);
-    }
-    // 瓷砖竖缝：每 2m 一条（覆盖整面墙高）
-    for (let z = -SEGMENT_LENGTH / 2 + 2; z < SEGMENT_LENGTH / 2; z += 2) {
-      const seam = new THREE.BoxGeometry(0.02, 8.6, 0.035);
-      seam.translate(innerX, 4.4, z);
-      groutParts.push(seam);
-    }
-
-    // 腰线：现实隧道常见的深色瓷砖带
-    const belt = new THREE.BoxGeometry(0.045, 0.3, SEGMENT_LENGTH);
-    belt.translate(side * 5.78, 1.5, 0);
-    groutParts.push(belt);
-
-    // 通风管 / 线缆：墙上部一条深色管道
-    const duct = new THREE.BoxGeometry(0.16, 0.16, SEGMENT_LENGTH);
-    duct.translate(side * 5.75, 5.9, 0);
-    fixtureParts.push(duct);
-
-    // 广告牌：每侧两块，相邻段颜色轮转不了（模板共享），这里用两个色差明显的色块
-    for (const z of [-6, 6]) {
-      const frame = new THREE.BoxGeometry(0.07, 1.15, 2.35);
-      frame.translate(side * 5.77, 3.0, z);
-      fixtureParts.push(frame);
-    }
-  }
-
-  // 广告面板：单独一组，材质颜色不同 -> 不能和别的合并
-  const adSpecs = [
-    { x: -5.72, z: -6, mat: 0 },
-    { x: -5.72, z: 6, mat: 1 },
-    { x: 5.72, z: -6, mat: 2 },
-    { x: 5.72, z: 6, mat: 0 },
-  ];
-  const adGroups = adMats.map(() => []);
-  for (const spec of adSpecs) {
-    const panel = new THREE.BoxGeometry(0.03, 0.96, 2.1);
-    panel.translate(spec.x, 3.0, spec.z);
-    adGroups[spec.mat].push(panel);
-  }
-
-  // 顶灯：灯罩 + 灯管都贯穿整段（不留间隙），段与段拼接后就是连续灯带
-  for (const x of [-2.5, 0, 2.5]) {
-    const fixture = new THREE.BoxGeometry(0.44, 0.14, SEGMENT_LENGTH);
-    fixture.translate(x, 9.62, 0);
-    fixtureParts.push(fixture);
-    const tube = new THREE.BoxGeometry(0.26, 0.05, SEGMENT_LENGTH);
-    tube.translate(x, 9.52, 0);
-    lightParts.push(tube);
-  }
-
-  // 两端管片环门框：地铁隧道由预制环片拼成，接缝处有一圈凸出的环
-  for (const zEnd of [-SEGMENT_LENGTH / 2 + 0.2, SEGMENT_LENGTH / 2 - 0.2]) {
-    for (const side of [-1, 1]) {
-      const ring = new THREE.BoxGeometry(0.5, 9.4, 0.36);
-      ring.translate(side * 5.82, 4.7, zEnd);
-      ringParts.push(ring);
-    }
-    const topRing = new THREE.BoxGeometry(11.8, 0.5, 0.36);
-    topRing.translate(0, 9.4, zEnd);
-    ringParts.push(topRing);
-  }
-
-  const group = new THREE.Group();
-  group.name = 'theme-tunnel';
-  group.add(new THREE.Mesh(mergeGeometries(wallParts), wallMat));
-  group.add(new THREE.Mesh(mergeGeometries(groutParts), groutMat));
-  group.add(new THREE.Mesh(mergeGeometries(fixtureParts), fixtureMat));
-  group.add(new THREE.Mesh(mergeGeometries(lightParts), lightMat));
-  group.add(new THREE.Mesh(mergeGeometries(ringParts), ringMat));
-  adGroups.forEach((parts, i) => {
-    if (parts.length) group.add(new THREE.Mesh(mergeGeometries(parts), adMats[i]));
-  });
-  group.visible = false;
-  return group;
-}
 
 /** 高架：路面下方的桥面与斜撑 + 镂空侧栏，营造悬空感 */
 function buildViaductDecor() {
@@ -250,8 +149,6 @@ function buildViaductDecor() {
   return group;
 }
 
-const THEME_BUILDERS = [() => new THREE.Group(), buildTunnelDecor, buildViaductDecor]; // 0=street 无装饰
-const THEME_COUNT = THEME_BUILDERS.length;
 
 /** 线性同余随机：主题计划可复现，重开后回到同一套关卡节奏 */
 function createPlanRandom(seed) {
@@ -279,6 +176,8 @@ function createThemePlanner() {
   let lastTunnelEnd = null; // 上一个隧道区间的结束里程
   let firstTunnelDone = false;
   let lastPlanWasTunnel = false; // 隧道后必须隔一个街道/高架，避免扎堆
+  let lastTunnelStyle = -1; // 上一条隧道的风格，保证相邻隧道外观不同
+  let tunnelCount = 0; // 已生成的隧道数：前三条强制用非白瓷主题，开局就有明显差异
 
   function makePlan(start) {
     const roll = random();
@@ -326,7 +225,20 @@ function createThemePlanner() {
     }
 
     const length = segments * SEGMENT_LENGTH;
+    // 隧道风格：
+    //  - 前三条强制用 1/2/3（科技/工地/工业），都不是"经典白瓷"——旧版就是白瓷，
+    //    玩家开局头几条洞必须一眼看出变化，否则会以为"隧道没改"。
+    //  - 之后随机取，仍保证与上一条不同（相邻两条洞不撞衫）。
+    let styleIndex = 0;
     if (type === 'tunnel') {
+      if (tunnelCount < 3) {
+        styleIndex = 1 + (tunnelCount % (TUNNEL_STYLES.length - 1)); // 1,2,3
+      } else {
+        styleIndex = Math.floor(random() * TUNNEL_STYLES.length);
+        if (styleIndex === lastTunnelStyle) styleIndex = (styleIndex + 1) % TUNNEL_STYLES.length;
+      }
+      lastTunnelStyle = styleIndex;
+      tunnelCount++;
       firstTunnelDone = true;
       lastTunnelEnd = start + length;
     }
@@ -338,6 +250,7 @@ function createThemePlanner() {
       length,
       segments,
       blockedLanes,
+      styleIndex,
       id: nextPlanId++,
     };
   }
@@ -391,6 +304,8 @@ function createThemePlanner() {
     lastTunnelEnd = null;
     firstTunnelDone = false;
     lastPlanWasTunnel = false;
+    lastTunnelStyle = -1;
+    tunnelCount = 0;
     cursor = TRACK_START_Z - 30 * SEGMENT_LENGTH;
     ensure(0);
   }
@@ -408,7 +323,7 @@ function createThemePlanner() {
  * 3. 分段越过回收边界后，被移动到最远的前方重新使用，因此相邻分段始终严丝合缝；
  * 4. 玩家固定在 z = 0，所以整条赛道是"向 -Z 方向移动"的。
  */
-export function createTrackManager(scene, state) {
+export function createTrackManager(scene, state, getRegionAtTime) {
   const trackGroup = new THREE.Group();
   scene.add(trackGroup);
 
@@ -420,16 +335,34 @@ export function createTrackManager(scene, state) {
   const separatorGeometry = new THREE.BoxGeometry(0.24, 0.12, SEGMENT_LENGTH);
   const separatorMaterial = new THREE.MeshLambertMaterial({ color: COLORS.separator });
   const railGeometry = new THREE.BoxGeometry(0.4, 0.7, SEGMENT_LENGTH);
-  const railMaterial = new THREE.MeshLambertMaterial({ color: COLORS.rail });
+  const railMaterial = new THREE.MeshLambertMaterial({ color: COLORS.rail, map: paintedSurface('plaster', 1, 9) });
+  const shoulderGeometry = new THREE.BoxGeometry(1.62, 0.18, SEGMENT_LENGTH);
+  const shoulderMaterial = new THREE.MeshLambertMaterial({ color: 0x8c8174, map: paintedSurface('gravel', 2, 23) });
+  const gutterParts = [];
+  for (const side of [-1, 1]) {
+    const x = side * 5.21;
+    gutterParts.push(new THREE.BoxGeometry(0.30, 0.044, SEGMENT_LENGTH).translate(x, -0.015, 0));
+    for (const z of [-8.8, -1.3, 6.3, 10.2]) {
+      for (let grate = 0; grate < 5; grate++) {
+        gutterParts.push(new THREE.BoxGeometry(0.26, 0.018, 0.032).translate(x, 0.011, z + grate * 0.059));
+      }
+    }
+  }
+  const gutterGeometry = mergeGeometries(gutterParts);
+  gutterParts.forEach((geometry) => geometry.dispose());
+  const gutterMaterial = new THREE.MeshLambertMaterial({ color: 0x656667 });
 
   // 铁轨：所有车道、所有枕木和钢轨合并为每份 3 个几何，所有分段共享
   const railway = buildRailwayGeometry();
-  const ballastMaterial = new THREE.MeshLambertMaterial({ color: COLORS.ballast });
-  const tieMaterial = new THREE.MeshLambertMaterial({ color: COLORS.tie });
-  const steelRailMaterial = new THREE.MeshLambertMaterial({ color: COLORS.steelRail });
+  const ballastMaterial = new THREE.MeshLambertMaterial({ color: 0x6a676a, map: paintedSurface('gravel', 2, 28) });
+  const tieMaterial = new THREE.MeshLambertMaterial({ color: 0x816552, vertexColors: true });
+  const steelRailMaterial = new THREE.MeshLambertMaterial({ color: 0x534b50 });
+  const railHeadMaterial = new THREE.MeshLambertMaterial({ color: 0xa2a7a8 });
 
-  // 三套主题各造一份模板，段里用 clone() 复用 —— clone 共享几何与材质，不额外占显存
-  const themeTemplates = THEME_BUILDERS.map((build) => build());
+  const tunnelScenery = createTunnelScenery();
+  const viaductScenery = buildViaductDecor();
+  viaductScenery.visible = true;
+  const visualPlans = new WeakMap();
   const planner = createThemePlanner();
 
   /** 创建一段跑道（三条道 + 分隔线 + 铁轨 + 两侧护栏 + 三套主题装饰） */
@@ -461,6 +394,7 @@ export function createTrackManager(scene, state) {
     segment.add(new THREE.Mesh(railway.ballast, ballastMaterial));
     segment.add(new THREE.Mesh(railway.ties, tieMaterial));
     segment.add(new THREE.Mesh(railway.rails, steelRailMaterial));
+    segment.add(new THREE.Mesh(railway.heads, railHeadMaterial));
 
     // 赛道两侧的护栏
     const halfTrackWidth = (LANE_COUNT * LANE_WIDTH) / 2;
@@ -468,12 +402,11 @@ export function createTrackManager(scene, state) {
       const rail = new THREE.Mesh(railGeometry, railMaterial);
       rail.position.set(side * (halfTrackWidth + 0.2), 0.15, 0);
       segment.add(rail);
+      const shoulder = new THREE.Mesh(shoulderGeometry, shoulderMaterial);
+      shoulder.position.set(side * 5.57, -0.103, 0);
+      segment.add(shoulder);
     }
-
-    // 主题装饰：三套都挂上，由 assignThemes() 决定每段显示哪一套
-    const decors = themeTemplates.map((template) => template.clone());
-    for (const decor of decors) segment.add(decor);
-    segment.userData.decors = decors;
+    segment.add(new THREE.Mesh(gutterGeometry, gutterMaterial));
 
     return segment;
   }
@@ -486,7 +419,7 @@ export function createTrackManager(scene, state) {
     const z = TRACK_START_Z + i * SEGMENT_LENGTH + SEGMENT_LENGTH / 2;
     root.position.z = z;
     trackGroup.add(root);
-    segments.push({ root, z, decors: root.userData.decors });
+    segments.push({ root, z });
   }
 
   /**
@@ -496,16 +429,49 @@ export function createTrackManager(scene, state) {
    * 它代表这段赛道在世界里的固定位置。段回收到队尾时里程跳到前方，自然接上新主题，
    * 视觉上就是"一直往前开"，不会出现主题在眼前突然翻转的卡顿。
    */
+  function tunnelSection(plan, index, style) {
+    if (index <= 0) return 'entry';
+    if (index >= plan.segments - 1) return 'exit';
+    const sections = TUNNEL_SEQUENCES[style] ?? DEFAULT_TUNNEL_SEQUENCE;
+    const offset = style >= TUNNEL_STYLES.length ? 0 : (style % 2) * 2;
+    const section = sections[(index - 1 + offset) % sections.length];
+    // 观景窗优先开在通行车道外侧，避免被封路墙挡住。
+    if (section === 'gallery-left' && plan.blockedLanes.includes(LANE_COUNT - 1)) return 'gallery-right';
+    if (section === 'gallery-right' && plan.blockedLanes.includes(0)) return 'gallery-left';
+    return section;
+  }
+
+  function getTunnelVisualStyle(plan) {
+    if (!visualPlans.has(plan)) {
+      const midpoint = plan.start + plan.length / 2;
+      const arrival = state.elapsed + (midpoint - state.distance) / Math.max(1, state.speed);
+      const region = getRegionAtTime?.(Math.max(0, arrival));
+      visualPlans.set(plan, REGION_TUNNEL_STYLE[region] ?? plan.styleIndex);
+    }
+    return visualPlans.get(plan);
+  }
+
   function assignThemes() {
     for (const segment of segments) {
       const worldDistance = state.distance + segment.z;
       const plan = planner.at(worldDistance);
-      const theme = THEME_INDEX[plan.type];
-      segment.decors.forEach((decor, j) => {
-        decor.visible = j === theme;
-      });
-      segment.theme = theme;
+      segment.theme = THEME_INDEX[plan.type];
       segment.plan = plan;
+
+      let section;
+      let style;
+      let key = plan.type;
+      if (plan.type === 'tunnel') {
+        style = getTunnelVisualStyle(plan);
+        section = tunnelSection(plan, Math.floor((worldDistance - plan.start) / SEGMENT_LENGTH), style);
+        key = `${style}:${section}`;
+      }
+      if (key === segment.decorKey) continue;
+      segment.decor?.removeFromParent();
+      segment.decorKey = key;
+      segment.decor = plan.type === 'tunnel' ? tunnelScenery(style, section)
+        : plan.type === 'viaduct' ? viaductScenery.clone() : null;
+      if (segment.decor) segment.root.add(segment.decor);
     }
   }
   assignThemes();
@@ -548,6 +514,12 @@ export function createTrackManager(scene, state) {
     /** 按里程查主题计划（障碍生成器用它决定隧道里封哪几条车道） */
     getThemeInfoAtDistance: (distance) => planner.at(distance),
     getThemeExitAt: (distance) => planner.zoneAt(distance),
+    getTunnelVisualStyle,
+    getTunnelRoofs: () => segments
+      .filter((segment) => segment.theme === THEME_INDEX.tunnel && !segment.decorKey.endsWith(':both'))
+      .map((segment) => segment.z),
+    /** 全部主题计划（封路墙提前扫描用：隧道一进视野就铺墙，与赛道网格同步） */
+    getThemePlans: () => planner.getPlans(),
     /** 按世界 z 查当前段主题，给调试/测试用 */
     getThemeAt(z) {
       const segment = segments.find((s) => z >= s.z - SEGMENT_LENGTH / 2 && z <= s.z + SEGMENT_LENGTH / 2);
@@ -556,6 +528,11 @@ export function createTrackManager(scene, state) {
     /** 重开：主题计划回到起点，保证同一难度下关卡节奏可复现 */
     reset() {
       planner.reset();
+      for (let i = 0; i < segments.length; i++) {
+        const segment = segments[i];
+        segment.z = TRACK_START_Z + (i + 0.5) * SEGMENT_LENGTH;
+        segment.root.position.z = segment.z;
+      }
       assignThemes();
     },
     stats: () => ({
@@ -565,6 +542,8 @@ export function createTrackManager(scene, state) {
         start: Math.round(p.start),
         length: p.length,
         blockedLanes: p.blockedLanes,
+        styleIndex: p.styleIndex,
+        styleName: p.type === 'tunnel' ? TUNNEL_STYLES[p.styleIndex].name : null,
       })),
       segments: segments.map((s) => ({ z: Math.round(s.z), theme: THEME_NAMES[s.theme] })),
     }),

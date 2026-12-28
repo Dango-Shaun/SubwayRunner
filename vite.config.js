@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir: singleFile ? 'dist-single' : 'dist',
+      assetsInlineLimit: singleFile ? (filePath) => filePath.endsWith('.glb') ? true : undefined : undefined,
       chunkSizeWarningLimit: 1600,
     },
   };

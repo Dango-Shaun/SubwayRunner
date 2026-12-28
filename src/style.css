@@ -1,3 +1,34 @@
+/* 设计 token：颜色与层级集中在这里，新增界面不再各自硬编码 */
+:root {
+  --c-ink: #1f2a44;
+  --c-ink-soft: #5f5e5a;
+  --c-ink-muted: #6b7280;
+  --c-ink-faint: #9aa0aa;
+  --c-line: #e3e8f0;
+  --c-primary: #4d96ff;
+  --c-primary-soft: #eef5ff;
+  --c-danger: #ff4d6d;
+  --c-danger-deep: #d92f52;
+  --c-danger-soft: #fff5f7;
+  --c-cta: #ff6b35;
+  --c-cta-hover: #e85a28;
+  --c-gold: #b8860b;
+  --pw-magnet: #ff4d6d;
+  --pw-shield: #2f80ed;
+  --pw-spring: #57cc99;
+  --pw-jetpack: #ff9f1c;
+  --pw-skate: #b388eb;
+
+  --z-hud: 10;
+  --z-vignette: 12;
+  --z-start: 20;
+  --z-onboarding: 30;
+  --z-pause: 35;
+  --z-help: 40;
+  --z-flash: 45;
+  --z-gameover: 50;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -5,8 +36,7 @@
 }
 
 html,
-body,
-#app {
+body {
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -18,6 +48,16 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+/* #app 不锁 touch-action：规则页等内部滚动区需要能接管手势，
+   游戏画布由 canvas 自己的 touch-action:none 收口 */
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: auto;
+  overscroll-behavior: none;
+}
+
 /* 页面底色与天空色一致，避免加载时出现白色闪烁 */
 body {
   background-color: #87ceeb;
@@ -26,6 +66,7 @@ body {
 
 canvas {
   display: block;
+  touch-action: none;
 }
 
 /* 结束界面容器需要定位参考 */
@@ -128,11 +169,11 @@ canvas {
   flex: none;
 }
 
-.powerup--magnet .powerup__icon { background: #ff4d6d; }
-.powerup--shield .powerup__icon { background: #2f80ed; }
-.powerup--spring .powerup__icon { background: #38a877; }
-.powerup--jetpack .powerup__icon { background: #ff9f1c; }
-.powerup--skate .powerup__icon { background: #9a6ee0; }
+.powerup--magnet .powerup__icon { background: var(--pw-magnet); }
+.powerup--shield .powerup__icon { background: var(--pw-shield); }
+.powerup--spring .powerup__icon { background: var(--pw-spring); }
+.powerup--jetpack .powerup__icon { background: var(--pw-jetpack); }
+.powerup--skate .powerup__icon { background: var(--pw-skate); }
 
 .powerup__info {
   display: flex;
@@ -172,10 +213,10 @@ canvas {
   background: #ff4d6d;
 }
 
-.powerup--shield .powerup__bar i { background: #2f80ed; }
-.powerup--spring .powerup__bar i { background: #38a877; }
-.powerup--jetpack .powerup__bar i { background: #ff9f1c; }
-.powerup--skate .powerup__bar i { background: #9a6ee0; }
+.powerup--shield .powerup__bar i { background: var(--pw-shield); }
+.powerup--spring .powerup__bar i { background: var(--pw-spring); }
+.powerup--jetpack .powerup__bar i { background: var(--pw-jetpack); }
+.powerup--skate .powerup__bar i { background: var(--pw-skate); }
 
 /* tabular-nums + 固定最小宽度：数字变化时不会左右抖动 */
 .hud__value {
@@ -292,6 +333,23 @@ canvas {
   box-shadow: 0 0 12px rgba(255, 77, 109, 0.4);
 }
 
+/* 测试用无敌角标：默认隐藏，开启时常驻在难度徽章下方 */
+.hud__god {
+  display: none;
+  position: absolute;
+  top: 98px;
+  right: 20px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #166534;
+  color: #dcfce7;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.55);
+}
+.hud__god.is-on { display: block; }
+
 .intensity {
   display: none;
   position: absolute;
@@ -356,126 +414,6 @@ canvas {
     rgba(40, 0, 10, 0.92) 100%
   );
   transition: opacity 0.25s linear;
-}
-
-/* ---------- 开局难度选择 ---------- */
-.start-screen {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(18, 26, 44, 0.55);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
-}
-
-.start-screen.is-visible {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transition: opacity 0.25s ease, visibility 0s;
-}
-
-.start-screen__panel {
-  width: min(620px, 92vw);
-  padding: 34px 38px 28px;
-  border-radius: 20px;
-  background: #ffffff;
-  box-shadow: 0 18px 48px rgba(10, 18, 36, 0.3);
-  text-align: center;
-}
-
-.start-screen__title {
-  font-size: 32px;
-  color: #1f2a44;
-  letter-spacing: 4px;
-}
-
-.start-screen__subtitle {
-  margin: 6px 0 22px;
-  font-size: 14px;
-  color: #6b7280;
-}
-
-.difficulty-cards {
-  display: flex;
-  gap: 14px;
-}
-
-.difficulty-card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 20px 18px;
-  border: 2px solid #e3e8f0;
-  border-radius: 14px;
-  background: #f7f9fc;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.difficulty-card:hover {
-  transform: translateY(-3px);
-  border-color: #4d96ff;
-  box-shadow: 0 8px 20px rgba(77, 150, 255, 0.18);
-}
-
-.difficulty-card--hell {
-  background: #fff5f7;
-  border-color: #ffd6de;
-}
-
-.difficulty-card--hell:hover {
-  border-color: #ff4d6d;
-  box-shadow: 0 8px 20px rgba(255, 77, 109, 0.22);
-}
-
-.difficulty-card__name {
-  font-size: 23px;
-  font-weight: 700;
-  color: #1f2a44;
-}
-
-.difficulty-card--hell .difficulty-card__name { color: #d92f52; }
-
-.difficulty-card__tag {
-  font-size: 12px;
-  font-weight: 600;
-  color: #4d96ff;
-}
-
-.difficulty-card--hell .difficulty-card__tag { color: #e04568; }
-
-.difficulty-card__desc {
-  font-size: 12px;
-  line-height: 1.6;
-  color: #6b7280;
-  min-height: 3.2em;
-}
-
-.difficulty-card__best {
-  margin-top: 2px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(31, 42, 68, 0.1);
-  font-size: 12px;
-  color: #8a8f98;
-}
-
-.difficulty-card__best b {
-  color: #1f2a44;
-  font-variant-numeric: tabular-nums;
-}
-
-.start-screen__hint {
-  margin-top: 20px;
-  font-size: 12px;
-  color: #9aa0aa;
 }
 
 .gameover__actions {
@@ -666,6 +604,653 @@ canvas {
   transform: translateY(1px);
 }
 
+/* ---------- 通用浮层体系（开始 / 引导 / 暂停 / 规则） ---------- */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(18, 26, 44, 0.55);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+
+.overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.25s ease, visibility 0s;
+}
+
+.overlay--start { z-index: var(--z-start); }
+.overlay--onboarding { z-index: var(--z-onboarding); }
+.overlay--pause { z-index: var(--z-pause); }
+.overlay--help { z-index: var(--z-help); }
+
+.overlay__panel {
+  width: min(560px, 100%);
+  max-height: min(88dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 18px 48px rgba(10, 18, 36, 0.3);
+  overflow: hidden;
+}
+
+.overlay__panel--wide { width: min(680px, 100%); }
+
+.overlay__head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 26px 14px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.overlay__title {
+  font-size: 22px;
+  color: var(--c-ink);
+}
+
+.overlay__subtitle {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--c-ink-muted);
+}
+
+.overlay__close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: #f1f4fa;
+  color: var(--c-ink);
+  font-size: 20px;
+  line-height: 1;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.overlay__close:hover { background: #e4eaf5; }
+
+/* 唯一允许内部滚动的区域：touch-action 单独放开，否则手机上滑不动 */
+.overlay__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 26px 20px;
+}
+
+.overlay__foot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 14px 26px 20px;
+  border-top: 1px solid var(--c-line);
+}
+
+/* 通用按钮 */
+.btn {
+  padding: 11px 22px;
+  border: none;
+  border-radius: 999px;
+  background: #e8edf5;
+  color: var(--c-ink);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn:hover { background: #d8e0ec; }
+
+.btn--primary {
+  background: var(--c-cta);
+  color: #ffffff;
+}
+
+.btn--primary:hover { background: var(--c-cta-hover); }
+
+.btn--ghost {
+  background: transparent;
+  color: var(--c-ink-muted);
+}
+
+.btn--ghost:hover { background: #f1f4fa; }
+
+/* ---------- 规则页内容 ---------- */
+.help__section + .help__section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #eef1f6;
+}
+
+.help__heading {
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: var(--c-ink);
+}
+
+.help__note {
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--c-ink-faint);
+}
+
+.help-table-wrap { overflow-x: auto; }
+
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.help-table th,
+.help-table td {
+  padding: 7px 8px;
+  text-align: left;
+  border-bottom: 1px solid #eef1f6;
+  color: var(--c-ink-soft);
+}
+
+.help-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-ink-faint);
+}
+
+.help-table tbody th {
+  font-weight: 500;
+  color: var(--c-ink);
+  white-space: nowrap;
+}
+
+.help-tips {
+  margin-top: 12px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--c-ink-muted);
+}
+
+.help-tips li::marker { color: var(--c-primary); }
+
+.help-list {
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--c-ink-soft);
+}
+
+.help-list li::marker { color: var(--c-cta); }
+
+/* 障碍：小图标 + 过法 */
+.help-obstacle {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 9px 0;
+}
+
+.obstacle-icon {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 34px;
+  border-radius: 8px;
+  background: #f2f5fa;
+  overflow: hidden;
+}
+
+/* 橙色矮栏：斜纹 */
+.obstacle-icon--barricade::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, #ff9f1c 0 6px, #ffffff 6px 11px);
+  border: 2px solid #e2830a;
+}
+
+/* 红色横杆：一根横杆 + 两条腿 */
+.obstacle-icon--barrier::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 10px;
+  height: 7px;
+  border-radius: 3px;
+  background: #ff4d6d;
+}
+
+.obstacle-icon--barrier::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: 17px;
+  bottom: 6px;
+  border-left: 4px solid #d92f52;
+  border-right: 4px solid #d92f52;
+}
+
+/* 列车：深蓝车体 + 车窗 */
+.obstacle-icon--train::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 9px;
+  bottom: 7px;
+  border-radius: 6px;
+  background: #33506e;
+}
+
+.obstacle-icon--train::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 14px;
+  height: 7px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #cfe6ff 0 6px, transparent 6px 9px);
+}
+
+.help-obstacle__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.help-obstacle__pass {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.help-obstacle__desc {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--c-ink-muted);
+}
+
+/* 道具卡片 */
+.help-powerups {
+  display: grid;
+  gap: 8px;
+}
+
+.help-powerup {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.help-powerup .powerup__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+
+.help-powerup__text { flex: 1; min-width: 0; }
+
+.help-powerup__name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.help-powerup__time {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--c-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.help-powerup__desc {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-ink-muted);
+}
+
+/* 难度对比 */
+.help-difficulties {
+  display: grid;
+  gap: 8px;
+}
+
+.help-difficulty {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f7f9fc;
+}
+
+.help-difficulty__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-ink);
+}
+
+.help-difficulty__speed {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-primary);
+}
+
+.help-difficulty__desc,
+.help-difficulty__extra {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--c-ink-muted);
+}
+
+.help-difficulty__extra { color: var(--c-ink-faint); }
+
+/* ---------- 新手引导 ---------- */
+.overlay--onboarding .onboarding__panel {
+  width: min(520px, 100%);
+  max-height: min(90dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 18px 48px rgba(10, 18, 36, 0.3);
+  overflow: hidden;
+}
+
+.onboarding__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 0;
+}
+
+.onboarding__count {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--c-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding__skip {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-ink-faint);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.onboarding__skip:hover { background: #f1f4fa; }
+
+.onboarding__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 24px 4px;
+}
+
+.onboarding__step { display: none; }
+
+.onboarding__step.is-active {
+  display: block;
+  animation: onboarding-in 0.28s ease both;
+}
+
+@keyframes onboarding-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.onboarding__title {
+  font-size: 22px;
+  color: var(--c-ink);
+}
+
+.onboarding__lead {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--c-ink-muted);
+}
+
+.onboarding__art {
+  padding: 16px;
+  border-radius: 14px;
+  background: #f7f9fc;
+}
+
+.onb-lanes {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.onb-lanes i {
+  display: block;
+  width: 46px;
+  height: 76px;
+  border: 2px solid #dbe2ee;
+  border-radius: 8px;
+  background: #e7ecf5;
+}
+
+.onb-lanes i:nth-child(2) {
+  border-color: #bcd6ff;
+  background: #eef5ff;
+}
+
+.onb-keys {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.onb-key {
+  min-width: 38px;
+  height: 34px;
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d8e0ec;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--c-ink);
+  font-size: 14px;
+  box-shadow: 0 2px 0 #d8e0ec;
+}
+
+.onb-key--wide { min-width: 64px; }
+
+.onb-caption {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--c-ink-faint);
+}
+
+.onboarding__tips {
+  margin: 14px 0 2px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--c-ink-muted);
+}
+
+.onboarding__tips li::marker { color: var(--c-primary); }
+
+.onboarding__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 18px;
+}
+
+.onboarding__dots {
+  display: flex;
+  gap: 6px;
+}
+
+.onboarding__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dfe5ef;
+  transition: background-color 0.2s ease;
+}
+
+.onboarding__dot.is-done { background: var(--c-primary); }
+
+.onboarding__next { min-width: 128px; }
+
+/* ---------- 暂停面板 ---------- */
+.pause__panel {
+  width: min(380px, 100%);
+  padding: 26px 24px 18px;
+  border-radius: 20px;
+  background: #ffffff;
+  text-align: center;
+  box-shadow: 0 18px 48px rgba(10, 18, 36, 0.3);
+}
+
+.pause__title {
+  font-size: 22px;
+  color: var(--c-ink);
+}
+
+.pause__meta {
+  margin: 8px 0 18px;
+  font-size: 13px;
+  color: var(--c-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pause__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.pause__mute {
+  margin-top: 14px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 999px;
+  background: #f1f4fa;
+  color: var(--c-ink-muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pause__mute.is-muted { color: var(--c-ink-faint); }
+
+.pause__toggles {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.pause__god.is-god-on {
+  background: #166534;
+  color: #dcfce7;
+  font-weight: 700;
+}
+
+.pause__hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--c-ink-faint);
+}
+
+/* ---------- HUD 右上角工具区（音效 / 暂停） ---------- */
+.hud__tools {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+  z-index: var(--z-hud);
+}
+
+.hud__pause {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.hud__pause:hover { background: #ffffff; }
+
+.hud__pause i {
+  display: block;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--c-ink);
+}
+
+.hud__pause.is-hidden { display: none; }
+
+/* 层级：HUD / 暗角 / 白闪 / 结算面板 */
+.hud { z-index: var(--z-hud); }
+.vignette { z-index: var(--z-vignette); }
+.screen-flash { z-index: var(--z-flash); }
+.gameover { z-index: var(--z-gameover); }
+
 /* ---------- 手机竖屏适配 ---------- */
 /* 竖屏窄宽度下 HUD 会被挤压：缩小字号、收紧内边距，并允许整体换行而不是把文字挤成竖排 */
 @media (max-width: 560px) {
@@ -722,7 +1307,100 @@ canvas {
     font-size: 11px;
   }
 
+  .hud__god {
+    top: 120px;
+    right: 8px;
+    padding: 4px 10px;
+    font-size: 10px;
+  }
+
   .hud__mute {
     display: none;
   }
+
+  .hud__tools {
+    top: 8px;
+    right: 8px;
+  }
+
+  .hud__pause {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* 浮层：贴边、内部滚动、触控目标放大 */
+  .overlay {
+    padding: 8px;
+  }
+
+  .overlay__panel,
+  .overlay--onboarding .onboarding__panel {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 16px;
+  }
+
+  .overlay__head {
+    padding: 16px 16px 10px;
+  }
+
+  .overlay__body {
+    padding: 12px 16px 14px;
+  }
+
+  .overlay__foot {
+    padding: 12px 16px 16px;
+  }
+
+  .overlay__title { font-size: 19px; }
+
+  /* 规则页：表格与卡片收紧 */
+  .help-table { font-size: 12px; }
+
+  .help-table th,
+  .help-table td {
+    padding: 6px 4px;
+  }
+
+  .help-obstacle { gap: 10px; }
+
+  .obstacle-icon {
+    width: 40px;
+    height: 30px;
+  }
+
+  /* 引导 */
+  .onboarding__body { padding: 6px 16px 4px; }
+
+  .onboarding__title { font-size: 19px; }
+
+  .onb-lanes i {
+    width: 38px;
+    height: 62px;
+  }
+
+  .onb-key {
+    min-width: 34px;
+    height: 32px;
+  }
+
+  .onboarding__foot {
+    flex-wrap: wrap;
+    padding: 10px 16px 14px;
+  }
+
+  .onboarding__next {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.gameover__unlock {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fff7e8;
+  color: #9a6500;
+  font-size: 13px;
+  font-weight: 600;
 }

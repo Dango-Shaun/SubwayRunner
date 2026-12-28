@@ -56,14 +56,43 @@ export const TRAIN = {
 };
 
 // 单帧允许"直接迈上去"的最大高差。
-// 坡道每帧抬升最多 speed(25) × dt(0.05) × 斜率(2.2/8) ≈ 0.34，仍小于该值；
-// 而从相邻车道横向挤进车顶时高差是 2.2，超过该值 => 不获取支撑（交给碰撞判定），
-// 这样就不可能出现"从侧面一步跨上车顶"的瞬移。
-export const MAX_STEP_UP = 0.45;
+// 坡道每帧抬升最多 = speed × dt × 斜率(2.2/8)：
+//   普通满速 25 × 0.05 × 0.275 ≈ 0.34；地狱满速 39.5(含压迫+压力波) × 0.05 × 0.275 ≈ 0.54。
+// 取 0.6 覆盖地狱最坏情况并留 ~10% 余量；仍远小于"从相邻车道横向挤进车顶"
+// 的高差 2.2，不可能出现"从侧面一步跨上车顶"的瞬移。
+// （旧值 0.45 只按普通速度计算，地狱满速 + 低帧率时每帧抬升 0.54 > 0.45，
+//  脚底跟不上坡面、被误判成撞车侧面 —— 修复：Node 仿真 20/24fps 必现。）
+export const MAX_STEP_UP = 0.6;
 
 // 站在支撑面上时，单帧允许"跟着往下走"的最大高度差（下坡用）。
-// 超过它说明脚下一脚踩空（例如车顶末端没有坡道），转入真正的自由落体。
-export const MAX_STEP_DOWN = 0.4;
+// 与 MAX_STEP_UP 对称取 0.6：地狱满速低帧率下下坡每帧下降同样 ≈0.54，
+// 低于 0.6 时玩家仍贴住坡面（旧值 0.4 会导致下坡一路小浮空）；
+// 而车顶末端无坡道的落差是 2.2，远超 0.6，该转自由落体的场景照转。
+export const MAX_STEP_DOWN = 0.6;
+
+/**
+ * 无上限加速下「已站在坡道上」的单帧跟随上限。
+ *
+ * 背景：主曲线在 rampEnd 后仍持续加速（无上限），坡道每帧抬升 = speed × dt × (roofY/rampLength)。
+ * 固定 0.6 在高距离高速下会被超过，导致脚底跟不上坡面、被误判撞车（旧 bug 复发）。
+ *
+ * 为什么只能放宽「站立跟随」、不能放宽碰撞判定：
+ *   跳跃最高约 1.28，车顶 2.2，差值 0.92 —— 固定 0.6 < 0.92 保证玩家跳不上车顶。
+ *   若把碰撞判定的上限也放宽到 >0.92，就会出现「跳一下直接踩上车顶」的瞬移。
+ *   而「站在坡道上跟随」时玩家本就在坡面，放宽只影响坡道跟随，不涉及横向跨车顶，安全。
+ *
+ * @param {number} speed 当前速度
+ * @param {number} deltaTime 本帧时长（已被 MAX_DELTA_TIME 钳制）
+ * @returns {number} 动态步高上限：至少 0.6（保留原手感），覆盖本帧坡道抬升并留 30% 余量
+ */
+export function rampFollowStep(speed, deltaTime) {
+  const slope = TRAIN.roofY / TRAIN.rampLength; // 0.275
+  const rampRise = Math.max(0, speed) * Math.max(0, deltaTime) * slope;
+  // 兜底 TRAIN.roofY：站坡道上时脚底已 >0，表面最高就是车顶 2.2，故 diff 恒 < 2.2，
+  // 这个上限在数学上永远够用；调用方另行保证「站地面(脚底=0)」时不走动态路径，
+  // 所以不会把冲到脚下的车顶瞬间吸上去。
+  return Math.min(TRAIN.roofY, Math.max(MAX_STEP_UP, rampRise * 1.3));
+}
 
 // ---------- 道具（仅影响本局，重开清零） ----------
 export const POWERUP = {
@@ -118,12 +147,14 @@ export const THEME_PLAN = {
   blockTwoChance: 0.35,
   // 隧道出口安全区（米）：出口前这么远内不再封路（否则刚出的墙还没躲完又来一堵）；
   // 出口后 exitCalmZone 内整行跳过（呼吸区）；exitCalmZone~exitSoftZone 内只放单车道行。
-  // exitTailGuard：隧道尾口也停发新行 —— stagger 落点车最多前伸 20m + 半节车身 6.5m，
-  // 不留这条带的话"合法生成"的落点车会一头扎进出口后的呼吸区
-  blockGuardNearExit: 48,
-  exitTailGuard: 28,
-  exitCalmZone: 32,
-  exitSoftZone: 48,
+  // exitTailGuard：隧道尾口停发"带坡道"的新行。旧值 28m 太长，隧道本身才 72~192m，
+  // 尾部近 30m 什么都不生成，玩家眼里就是"隧道后半段空了"。压到 14m：
+  // 带坡道车的足迹前伸最多 14.5m（ramp8+车身半长6.5），14m 已经能挡住绝大多数
+  // 会"扎进出洞瞬间"的落点车；偶有边缘情况由出口呼吸区兜底。
+  blockGuardNearExit: 40,
+  exitTailGuard: 14,
+  exitCalmZone: 20,
+  exitSoftZone: 36,
 };
 
 // ---------- 追逐者（纯视觉，不参与碰撞） ----------
@@ -151,9 +182,9 @@ export const POWERUP_STYLE = {
 };
 
 // ---------- 摄像机 ----------
-export const CAMERA_FOV = 60;
-export const CAMERA_POSITION = [0, 6.2, -10]; // 位于玩家后方（较 P1 抬高 1.2）
-export const CAMERA_LOOK_AT = [0, 1, 18]; // 视线略向下压，让中景三条车道更容易辨认
+export const CAMERA_FOV = 58;
+export const CAMERA_POSITION = [0, 4.8, -8.05];
+export const CAMERA_LOOK_AT = [0, 0.9, 17];
 
 // ---------- 颜色（明亮卡通风格） ----------
 export const COLORS = {

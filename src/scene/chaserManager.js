@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CHASER } from '../core/constants.js';
+import { bone, cloth, group, loft, oval, thread } from './runnerSculpt.js';
+import { dressArm, dressLeg } from './runnerWardrobe.js';
 
 /**
  * 追逐者：一个纯视觉的"影子"，永远跟在玩家身后。
@@ -12,6 +14,7 @@ import { CHASER } from '../core/constants.js';
  */
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const BASE_CHASER_SCALE = 0.75;
 
 /** 造一个简化的人形（残影用，比主体少一半网格），比例与主体保持一致 */
 function buildEcho() {
@@ -39,61 +42,57 @@ export function createChaserManager(scene, state, heightAt = () => 0) {
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
 
-  // 纯黑不受光材质：卡通场景里突然出现一块"没有细节的黑"最瘆人
-  const shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x07070c });
-  const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0xff2020 });
+  const coat = cloth(0x3b5661, { vertexColors: true, woven: true });
+  const uniform = cloth(0x242d42, { vertexColors: true, woven: true });
+  const leather = cloth(0x302c34, { vertexColors: true });
+  const trim = cloth(0xb58160, { metalness: 0.21 });
+  const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0xff835b });
   const wispMaterial = new THREE.MeshBasicMaterial({
     color: 0x14060f, transparent: true, opacity: 0.35, depthWrite: false,
   });
 
-  // 细长躯干 + 尖头（无脸），只留两只红眼作为五官。
-  // 体型刻意做得比玩家（1.72m）高大：瘦长 ~2.3m 的轮廓在卡通小人堆里
-  // 一眼就能认出"这不是同类"，是压迫感的造型基础。
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.30, 1.16, 6), shadowMaterial);
-  torso.position.y = 1.25;
-  bodyGroup.add(torso);
+  loft(bodyGroup, uniform, [[0.923, 0.168, 0.121, -0.009], [1.026, 0.214, 0.140, -0.007], [1.159, 0.194, 0.137]], 0, 0, 0, 0.82, 32);
+  loft(bodyGroup, coat, [[0.993, 0.218, 0.151, -0.010, 0.73], [1.035, 0.219, 0.151, -0.010, 0.89],
+    [1.137, 0.199, 0.139], [1.239, 0.196, 0.137], [1.395, 0.231, 0.168], [1.544, 0.254, 0.161, 0.009],
+    [1.624, 0.218, 0.125, 0.004], [1.685, 0.107, 0.101, 0.005], [1.704, 0.078, 0.073, 0.006]], 0, 0, 0, 0.72, 38);
+  loft(bodyGroup, leather, [[1.074, 0.217, 0.153, -0.008], [1.091, 0.216, 0.153, -0.007],
+    [1.127, 0.208, 0.148, -0.004]], 0, 0, 0, 0.72, 38);
+  const head = group(bodyGroup, 0, 1.795, 0.014);
+  loft(bodyGroup, leather, [[1.581, 0.114, 0.103], [1.645, 0.099, 0.092], [1.725, 0.081, 0.079, 0.008], [1.783, 0.077, 0.073, 0.015]], 0, 0, 0, 0.83, 28);
+  loft(head, leather, [[-0.105, 0.039, 0.044, 0.036], [-0.088, 0.081, 0.069, 0.022], [-0.047, 0.110, 0.103, 0.005],
+    [0.026, 0.133, 0.120], [0.103, 0.144, 0.126, -0.006], [0.170, 0.119, 0.109, -0.012]], 0, 0, 0, 0.83, 34);
+  loft(head, coat, [[0.112, 0.144, 0.134, -0.012], [0.138, 0.170, 0.155, -0.013], [0.185, 0.186, 0.169, -0.006],
+    [0.213, 0.154, 0.150, -0.004], [0.235, 0.115, 0.104, -0.006], [0.243, 0.004, 0.004, -0.008]], 0, 0, 0, 0.83, 40);
+  loft(head, trim, [[0.109, 0.149, 0.140, -0.011], [0.121, 0.152, 0.142, -0.010], [0.130, 0.157, 0.144, -0.009]], 0, 0, 0, 0.83, 40);
+  const visor = oval(head, leather, 0, 0.111, 0.129, 0.142, 0.016, 0.111);
+  visor.rotation.x = 0.18;
+  oval(head, trim, 0, 0.162, 0.143, 0.022, 0.028, 0.007);
+  thread(bodyGroup, trim, [[0, 1.149, 0.141], [0, 1.381, 0.173], [0, 1.581, 0.143], [0, 1.680, 0.104]], 0.0042);
+  thread(bodyGroup, trim, [[-0.114, 1.477, -0.148], [0, 1.438, -0.171], [0.114, 1.477, -0.148]], 0.009);
+  thread(bodyGroup, trim, [[-0.084, 1.429, -0.155], [0, 1.397, -0.171], [0.084, 1.429, -0.155]], 0.006);
 
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 0), shadowMaterial);
-  head.position.y = 2.08;
-  head.scale.set(1.05, 1.25, 0.9);
-  bodyGroup.add(head);
+  const eyes = [-1, 1].map(sign => {
+    const socket = group(head, sign * 0.055, 0.068, 0.113);
+    const eye = oval(socket, eyeMaterial, 0, 0, 0, 0.023, 0.008, 0.007);
+    eye.rotation.z = sign * 0.18;
+    return socket;
+  });
 
-  const eyes = [];
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), eyeMaterial);
-    // 追逐者在玩家身后、面朝 +Z，所以正脸眼睛贴在人形的 +Z 面
-    eye.position.set(side * 0.105, 2.10, 0.22);
-    bodyGroup.add(eye);
-    eyes.push(eye);
-
-    // 背面两点红光：相机始终在追逐者身后，看不到正脸。
-    // 这两点让"后脑勺透出红光"从玩家视角也成立，是恐怖感的主要来源。
-    const backGlow = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 6), eyeMaterial);
-    backGlow.position.set(side * 0.085, 2.10, -0.22);
-    bodyGroup.add(backGlow);
-    eyes.push(backGlow);
-  }
-
-  // 四肢：细而长，摆动幅度比玩家大，像爪子在地上刨
-  const leftArmPivot = new THREE.Group();
-  const rightArmPivot = new THREE.Group();
-  for (const [pivot, side] of [[leftArmPivot, -1], [rightArmPivot, 1]]) {
-    pivot.position.set(side * 0.30, 1.70, 0);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 1.0, 5), shadowMaterial);
-    arm.position.y = -0.5;
-    pivot.add(arm);
-    bodyGroup.add(pivot);
-  }
-
-  const leftLegPivot = new THREE.Group();
-  const rightLegPivot = new THREE.Group();
-  for (const [pivot, side] of [[leftLegPivot, -1], [rightLegPivot, 1]]) {
-    pivot.position.set(side * 0.12, 0.82, 0);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.05, 0.82, 5), shadowMaterial);
-    leg.position.y = -0.41;
-    pivot.add(leg);
-    bodyGroup.add(pivot);
-  }
+  const shape = { upper: 0.328, fore: 0.291, thigh: 0.487, shin: 0.458, arm: 0.079, leg: 0.103, hand: 1.08, foot: 1.10 };
+  const palette = { sleeve: coat, pants: uniform, piping: leather, accent: trim, shoe: leather, light: trim, dark: leather };
+  const [left, right] = [-1, 1].map(sign => {
+    const arm = bone(bodyGroup, sign * 0.252, 1.554, 0.001);
+    const elbow = bone(arm, 0, -shape.upper);
+    const wrist = group(elbow, 0, -shape.fore);
+    wrist.rotation.y = -sign * 1.3;
+    const leg = bone(bodyGroup, sign * 0.112, shape.thigh + shape.shin + 0.113);
+    const knee = bone(leg, 0, -shape.thigh);
+    const shoe = group(knee, 0, -shape.shin);
+    dressArm(arm, elbow, wrist, 'warden', shape, palette, leather, sign);
+    dressLeg(leg, knee, shoe, 'warden', shape, palette, sign);
+    thread(arm, trim, [[-0.058, -0.095, 0.051], [0, -0.111, 0.083], [0.058, -0.095, 0.051]], 0.0052);
+    return { arm, elbow, leg, knee, shoe };
+  });
 
   // 脚下黑雾：几团半透明球，让影子像"浮在地上"而不是站着
   const wisps = [];
@@ -161,24 +160,27 @@ export function createChaserManager(scene, state, heightAt = () => 0) {
     const flankX = playerX + CHASER.flankOffset + danger * CHASER.flankSpread;
     root.position.x += (flankX - root.position.x) * Math.min(1, 6 * deltaTime);
 
-    // 相机在 (0, 6.2, -10) 俯视，z 小于 -2.7 的地面物体会落到画面下边缘之外。
-    // 所以视觉 z 钳制在 -2.6（玩家脚后跟附近），"远近"改用模型缩放表达：
-    // 平时小而远、危险时大而近，既看得见影子，也不会挡住玩家。
+    // 限制常规追逐镜头中的纵向位置，用模型缩放表达逼近程度。
     root.position.z = -Math.min(gap, 2.6);
 
     // 踩在玩家脚下的同一片地形上：坡道/车顶都要跟着爬，用平滑插值避免逐帧跳变
     const groundY = heightAt(root.position.x, root.position.z);
     root.position.y += (groundY - root.position.y) * Math.min(1, 7 * deltaTime);
 
-    // 0.85~1.3：本体已放大到 ~2.3m，最低档也有 1.96m（比玩家高），危险时 3m 压顶
-    root.scale.setScalar(0.85 + danger * 0.45);
+    root.scale.setScalar(BASE_CHASER_SCALE + danger * 0.45);
 
     phase += deltaTime * (10 + danger * 5); // 越危险跑得越急
     const swing = Math.sin(phase);
-    leftArmPivot.rotation.x = swing * 0.95;
-    rightArmPivot.rotation.x = -swing * 0.95;
-    leftLegPivot.rotation.x = -swing * 0.85;
-    rightLegPivot.rotation.x = swing * 0.85;
+    left.arm.rotation.set(swing * 0.55 - 0.12, 0, -0.17);
+    right.arm.rotation.set(-swing * 0.55 - 0.12, 0, 0.17);
+    left.elbow.rotation.x = -0.86 + 0.16 * swing;
+    right.elbow.rotation.x = -0.86 - 0.16 * swing;
+    left.leg.rotation.x = -swing * 0.59;
+    right.leg.rotation.x = swing * 0.59;
+    left.knee.rotation.x = 0.14 + 0.64 * Math.max(0, -Math.sin(phase - 0.69)) ** 2;
+    right.knee.rotation.x = 0.14 + 0.64 * Math.max(0, Math.sin(phase - 0.69)) ** 2;
+    left.shoe.rotation.x = -0.46 * (left.leg.rotation.x + left.knee.rotation.x);
+    right.shoe.rotation.x = -0.46 * (right.leg.rotation.x + right.knee.rotation.x);
     bodyGroup.position.y = Math.abs(swing) * 0.07;
     // 高频小幅抽搐：规律跑步之外再加一层"非人"的不稳定感
     head.rotation.z = Math.sin(phase * 3.7) * 0.07;
@@ -228,12 +230,14 @@ export function createChaserManager(scene, state, heightAt = () => 0) {
     // 侧面看会像一块躺倒的木板。
     bodyGroup.rotation.x = -0.3 * eased;
     bodyGroup.rotation.y = 0;
-    leftArmPivot.rotation.x = rightArmPivot.rotation.x = -1.2 * eased;
-    leftArmPivot.rotation.z = -0.55 * eased; // 向内收，包住玩家
-    rightArmPivot.rotation.z = 0.55 * eased;
-    leftLegPivot.rotation.x = 0.3 * eased;
-    rightLegPivot.rotation.x = -0.22 * eased;
-    root.scale.setScalar(0.85 + danger * 0.45 + 0.1 * eased); // 扑到脸上时体型再涨一档
+    left.arm.rotation.set(-1.2 * eased, 0.25 * eased, -0.33 * eased);
+    right.arm.rotation.set(-1.2 * eased, -0.25 * eased, 0.33 * eased);
+    left.elbow.rotation.x = right.elbow.rotation.x = -0.28 * eased;
+    left.leg.rotation.x = 0.3 * eased;
+    right.leg.rotation.x = -0.22 * eased;
+    left.knee.rotation.x = 0.18 * eased;
+    right.knee.rotation.x = 0.40 * eased;
+    root.scale.setScalar(BASE_CHASER_SCALE + danger * 0.45 + 0.1 * eased); // 扑到脸上时体型再涨一档
     for (const eye of eyes) eye.scale.setScalar(1 + eased * 1.8);
 
     if (t >= 1) {
@@ -259,14 +263,14 @@ export function createChaserManager(scene, state, heightAt = () => 0) {
     state.chaseGap = gap;
     const visualZ = -Math.min(gap, 2.6);
     root.position.set(playerX, heightAt(playerX, visualZ), visualZ);
-    root.scale.setScalar(0.85); // 与 update() 的最小缩放一致
+    root.scale.setScalar(BASE_CHASER_SCALE);
     bodyGroup.rotation.x = 0;
     bodyGroup.rotation.y = 0;
     bodyGroup.position.y = 0;
-    leftArmPivot.rotation.set(0, 0, 0);
-    rightArmPivot.rotation.set(0, 0, 0);
-    leftLegPivot.rotation.set(0, 0, 0);
-    rightLegPivot.rotation.set(0, 0, 0);
+    head.rotation.set(0, 0, 0);
+    for (const { arm, elbow, leg, knee, shoe } of [left, right]) {
+      for (const joint of [arm, elbow, leg, knee, shoe]) joint.rotation.set(0, 0, 0);
+    }
     for (const eye of eyes) eye.scale.setScalar(1);
   }
 

@@ -90,10 +90,11 @@ export function createPlayerControl(state) {
    * @param {number} deltaTime 帧间隔（秒）
    * @param {number} playerX 玩家当前实际 X
    * @param {boolean} grounded 玩家是否已落地
+   * @param {boolean} jumpCharging 玩家是否正在起跳下蹲蓄力（脚未离地，但动作仍是 jumping）
    */
-  function update(deltaTime, playerX, grounded) {
+  function update(deltaTime, playerX, grounded, jumpCharging = false) {
     state.grounded = grounded; // 供 requestJump 判断是否在地面上
-    airTime = grounded ? 0 : airTime + deltaTime;
+    airTime = grounded && !jumpCharging ? 0 : airTime + deltaTime;
 
     // 动作状态推进
     if (state.action === 'sliding') {
@@ -103,8 +104,10 @@ export function createPlayerControl(state) {
         state.slideElapsed = 0;
       }
     } else if (state.action === 'jumping') {
-      if (grounded) {
-        state.action = 'running'; // 落地，恢复
+      // 蓄力阶段脚还没离地，但这一跳才刚开始 —— 绝不能当成"落地"把动作复位，
+      // 否则 player 下一帧收到 running 就取消蓄力，起跳凭空消失。
+      if (grounded && !jumpCharging) {
+        state.action = 'running'; // 真正落地，恢复
       }
     }
 
